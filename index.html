@@ -2194,7 +2194,7 @@ function blank(){
   };
 }
 let S = load();
-/* como o aparelho estava ao abrir o app: é daí que se parte enquanto não se sabe de qual versão da nuvem ele saiu */
+/* como o aparelho estava ao abrir o app: é daí que se parte até a primeira sincronização, se não se sabe de qual versão da nuvem ele saiu */
 let INICIO = JSON.stringify(S);
 function load(){
   try{
@@ -2415,6 +2415,7 @@ function virarDia(o){
 const agBranco = ds => ({ds, planejado:false, fechado:false, adiado:{}, fora:[], plano:[]});
 /* o que fazer com a versão da nuvem (r) diante da deste aparelho (l). b: a última em que os dois estavam iguais, se houver; ini: como o
    aparelho estava ao abrir o app. Devolve subir, puxar, igual, juntar (d: o resultado) ou vazia (perguntar); so: itens que só havia aqui */
+const NUVEM_CAM = 60;   // quantas versões a nuvem lembra (meta.cam)
 function decidirNuvem(b, l, r, ini){
   const n = x => Object.values(x).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0), vl = verEstado(l), vr = verEstado(r), vb = verEstado(b);
   if(!r) return {a:'subir', d:l};
@@ -2423,7 +2424,9 @@ function decidirNuvem(b, l, r, ini){
   if(!b && !n(l)) return {a:'puxar', d:r};   // aparelho novo. Com b, o vazio foi de propósito
   if(!n(r) && n(l) > 5) return {a:'vazia', d:l, n:n(l)};
   /* a nuvem não saiu da versão que este aparelho viu: um aparelho com o app antigo escreveu por cima sem ler. O que falta lá não foi excluído */
-  const cam = (r.meta && r.meta.cam) || [], torta = b && (vr < vb || (cam.length ? vb >= cam[0] && !cam.includes(vb) : !!(b.meta.cam || []).length));
+  const cam = (r.meta && r.meta.cam) || [], cb = (b && b.meta.cam) || [];
+  const saiu = cam.includes(vb) || (cam.length >= NUVEM_CAM && vb < cam[0]) || (!cam.length && !cb.length);   // na lista; ou velha demais para uma lista cheia; ou sem listas
+  const torta = b && (vr < vb || !saiu);
   if(b && !torta && vl === vb) return {a:'puxar', d:r};
   /* a virada do dia não conta como mudança de ninguém */
   const doDia = x => { const o = JSON.parse(JSON.stringify(x)), a = o.meta && o.meta.ag; virarDia(o); if(a && a.ds < today()) o.meta.ag = agBranco(today()); return o; };
@@ -11604,9 +11607,9 @@ function exportarNoApp(json, nome){
 window.__central = {
   get: () => S,
   inicio: () => INICIO ? JSON.parse(INICIO) : null,
-  /* anota de qual versão da nuvem saiu o que está neste aparelho, e as que ele tentou mandar */
-  marcar: (v, t) => { window.__base = S.meta.base = v; S.meta.tent = t; window.__central.guardar(); },
-  tentar: t => { S.meta.tent = t; window.__central.guardar(); },
+  /* anota de qual versão da nuvem saiu o que está neste aparelho, e a última que ele tentou mandar */
+  marcar: v => { INICIO = ''; window.__base = S.meta.base = v; window.__central.guardar(); },
+  tentar: v => { S.meta.tent = v; window.__central.guardar(); },
   guardar: () => {
     /* com duas abas abertas, o que está guardado pode ser da outra, e mais novo */
     try{ if((localStorage.getItem(LS_KEY) || '').includes(verEstado(S))) localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
@@ -11703,9 +11706,10 @@ try{
     const auth = getAuth(app);
     let db = null;
     const C = window.__central, BASE = 'central.base';
-    /* base: a última versão em que o aparelho e a nuvem estavam iguais. tent: as versões que este aparelho tentou mandar.
-       vez (o login) e rodada (o envio) calam as respostas atrasadas */
-    let ref = null, uid = '', base = null, tent = [], vez = 0, rodada = 0, ocupado = false, denovo = false, recusou = false;
+    /* base: a última versão em que o aparelho e a nuvem estavam iguais. mandou: o que este aparelho tentou mandar (a resposta pode ter se
+       perdido). vez (o login) e rodada (o envio) calam as respostas atrasadas */
+    const TENT = 'central.tent', mandou = new Map();
+    let ref = null, uid = '', base = null, vez = 0, rodada = 0, ocupado = false, denovo = false, recusou = false;
     let parar = null, timer = null, repete = null, espera = 0, vigia = null, applying = false;
 
     /* a base só serve se foi mesmo dela que saiu o que está neste aparelho (com duas abas abertas, pode não ser) */
@@ -11717,7 +11721,8 @@ try{
       const t = JSON.stringify({uid, d});
       base = JSON.parse(t).d;
       try{ localStorage.setItem(BASE, t); }catch(e){ try{ localStorage.removeItem(BASE); }catch(_){} }
-      C.marcar(verEstado(base), tent);
+      try{ localStorage.removeItem(TENT); }catch(e){}
+      C.marcar(verEstado(base));
     };
     /* a versão anterior do app guardava uma cópia da nuvem no aparelho. Se ela é igual ao que havia aqui ao abrir, foi dela que ele partiu */
     let antiga = null, desistiu = false;
@@ -11734,6 +11739,12 @@ try{
         const d = sn && sn.exists() && !sn.metadata.hasPendingWrites ? sn.data() : null;
         return d && verEstado(d) && verEstado(d) === verEstado(C.inicio()) ? {u, d} : null;
       }catch(e){ return null; }
+    };
+    const lerTent = () => { mandou.clear(); try{ const o = JSON.parse(localStorage.getItem(TENT)); if(o && o.uid === uid && verEstado(o.d) === C.get().meta.tent) mandou.set(verEstado(o.d), o.d); }catch(e){} };
+    /* de onde o aparelho e a nuvem partiram: a mais nova, entre a base e o que ele mandou, que está no caminho da versão da nuvem */
+    const partida = r => {
+      const cam = [...((r && r.meta && r.meta.cam) || []), verEstado(r)];
+      return [base, ...mandou.values()].filter(Boolean).reduce((m, x) => { const i = cam.lastIndexOf(verEstado(x)); return i > m.i ? {i, x} : m; }, {i:-1, x:base}).x;
     };
     const copia = () => { const o = JSON.parse(JSON.stringify(C.get())); ['base', 'tent', 'cam'].forEach(k => delete o.meta[k]); return o; };
     const aplicar = d => { applying = true; try{ C.set(JSON.parse(JSON.stringify(d))); }finally{ applying = false; } };
@@ -11767,13 +11778,20 @@ try{
       const minha = ++rodada, b = base, aqui = copia();
       const ler = forcar => runTransaction(db, async tx => {
         if(minha !== rodada) throw new Error('cancelado');
-        const sn = await tx.get(ref), r = sn.exists() ? sn.data() : null, vr = verEstado(r), v = verEstado(aqui);
-        /* se o que está lá é o que este aparelho mandou (e a resposta se perdeu), foi de lá que ele partiu */
-        const x = forcar ? {a:'subir', d:aqui} : decidirNuvem(r && tent.includes(vr) ? r : b, aqui, r, b ? null : C.inicio());
+        const sn = await tx.get(ref);
+        if(minha !== rodada) throw new Error('cancelado');   // saiu da conta enquanto a nuvem respondia
+        const r = sn.exists() ? sn.data() : null, vr = verEstado(r), v = verEstado(aqui), p = partida(r);
+        if(p && p !== base) guardarBase(p);   // o envio sem resposta tinha chegado: passa a ser a base
+        const x = forcar ? {a:'subir', d:aqui} : decidirNuvem(p, aqui, r, p ? null : C.inicio());
         if(x.a === 'subir'){
           /* cam: as últimas versões por que a nuvem passou, para saber se uma versão saiu de outra */
-          aqui.meta.cam = [...new Set([...((r && r.meta && r.meta.cam) || []), ...(vr ? [vr] : []), v])].slice(-60);
-          if(!tent.includes(v)){ tent = [...tent, v].slice(-20); C.tentar(tent); }
+          aqui.meta.cam = [...new Set([...((r && r.meta && r.meta.cam) || []), ...(vr ? [vr] : []), v])].slice(-NUVEM_CAM);
+          if(!mandou.has(v)){
+            mandou.set(v, aqui);
+            if(mandou.size > 5) mandou.delete(mandou.keys().next().value);
+            try{ localStorage.setItem(TENT, JSON.stringify({uid, d:aqui})); }catch(e){ try{ localStorage.removeItem(TENT); }catch(_){} }
+            C.tentar(v);
+          }
           tx.set(ref, aqui);
         }
         return x;
@@ -11817,7 +11835,7 @@ try{
       parar = onSnapshot(ref, sn => {
         if(minha !== vez || sn.metadata.fromCache || sn.metadata.hasPendingWrites || !sn.exists()) return;
         const v = verEstado(sn.data());
-        if(v !== verEstado(base) && !tent.includes(v)) sincronizar();
+        if(v !== verEstado(base) && !mandou.has(v)) sincronizar();
       }, e => { if(minha !== vez) return; parar = null; erroSt(e); nuvem('erro'); });
     };
     const zerar = () => {
@@ -11896,7 +11914,7 @@ try{
       try{ localStorage.removeItem('central.semNuvem'); }catch(e){}
       nuvem('');
       setSt('Conectando…');
-      ref = null; uid = user.uid; base = lerBase(); tent = C.get().meta.tent || [];
+      ref = null; uid = user.uid; base = lerBase(); lerTent();
       if(!db && !base){
         /* no máximo 5 segundos: se essa leitura travar, a sincronização segue sem ela */
         antiga = antiga || Promise.race([baseAntiga(uid), new Promise(ok => setTimeout(() => { desistiu = true; ok(null); }, 5000))]);

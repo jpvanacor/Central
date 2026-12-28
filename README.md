@@ -21,7 +21,7 @@ O Central abre como um assistente: em vez de listas, mostra uma coisa de cada ve
   - **Fechar o dia** (à noite, perto do horário do aviso): hábitos (fiz, hoje não), lembretes e tarefas que sobraram, para amanhã, outro dia, algum dia ou feito. Se passar da meia-noite no meio, continua fechando o dia que começou; o aviso da noite tocado no dia seguinte não abre o fechar de hoje;
   - **Algum dia** (no ⋮): rever o que foi guardado.
   Voltar desfaz a última escolha; Pular deixa como está.
-- **Aviso da nuvem:** se a sincronização falhar (a nuvem não conectou, não recebeu as mudanças em um minuto ou o login caiu), uma linha no Agora avisa e oferece reconectar ou entrar. Sem internet não é falha: as mudanças ficam no aparelho e sobem depois. Sair da conta por escolha não gera aviso.
+- **Aviso da nuvem:** se a sincronização falhar (a nuvem não conectou, não recebeu as mudanças em um minuto ou o login caiu), uma linha no Agora avisa e oferece reconectar ou entrar, e Dados mostra o motivo. Sem internet não é falha: as mudanças ficam no aparelho e sobem depois. Sair da conta por escolha não gera aviso.
 - **Barra de baixo:** Agora, **+** e **Tudo** (todas as abas em grade). Dentro de Tarefas, Lembretes, Hábitos, Mercado e Finanças, o **+** abre o adicionar da própria aba.
 - **Abas que saíram:** Tempo, Estudos e Notas não aparecem mais (nem na busca). Os dados delas continuam guardados no backup e voltam se as abas voltarem.
 - **Painel antigo:** Dados > Tela inicial desliga o assistente e volta a tela de Hoje com as listas e a barra de antes.
@@ -73,7 +73,7 @@ Mesma estrutura das Tarefas, pensada como agenda:
 ## Finanças
 
 - **O número do topo:** quanto está disponível até o fim do mês: receitas, menos despesas, menos a poupança (10% das receitas), menos as fixas que ainda faltam pagar. A conta aparece logo abaixo. Se faltar, o número fica vermelho; sem receita lançada no mês, ele mostra quanto já está comprometido; em mês passado, quanto sobrou ou faltou (sem poupança nem fixas).
-- **Fixas a pagar:** um toque abre a lista. A fixa conta como paga quando um lançamento do mês tem o nome dela; com só parte do nome, o valor precisa ser quase o mesmo. Cada lançamento paga uma fixa só (`Conta de luz` não paga `Conta de água`).
+- **Fixas a pagar:** um toque abre a lista. A fixa conta como paga quando um lançamento do mês tem o nome dela (`Conta de luz` é o mesmo que `Luz`) ou nome e valor parecidos (`Aluguel dezembro` paga `Aluguel`; `Aluguel de carro` não). O que se compra várias vezes no mês (mercado, farmácia, gasolina, diarista) conta só o que falta: `Mercado` 80 de 900 deixa 820. Cada lançamento vale para uma fixa só, a não ser que traga o nome de várias e o valor da soma (`Aluguel e condomínio`).
 - **Categorias e lançamentos:** as três maiores categorias (e **Ver todas**); tocar numa filtra os lançamentos. As parcelas aparecem no próprio lançamento e na linha das despesas.
 - **Meses:** ‹ › no topo; para a frente, até o último mês com lançamento. A aba sempre abre no mês de hoje.
 - **⋮:** novo lançamento, nova despesa fixa e limpar o mês que está na tela (com Desfazer).
@@ -101,8 +101,10 @@ Mesma estrutura das Tarefas, pensada como agenda:
 O aparelho guarda tudo (localStorage) e a nuvem (Firestore) guarda um documento com a mesma coisa em `users/<uid>/data/state`.
 
 - **Ler antes de escrever:** cada envio é uma transação. O app lê a nuvem, compara com a última versão que este aparelho viu (`central.base`) e só então escreve. Sem conseguir ler, nada sobe.
-- **Quem mudou:** se só este aparelho mudou, ele envia; se só a nuvem mudou, ele puxa; se os dois mudaram, junta item por item (`juntarEstados`). Na mesma coisa mudada dos dois lados, vale a versão mais nova. Excluir vale, a não ser que o outro lado tenha mexido no item.
-- **Ao entrar na conta** com coisas anotadas antes no aparelho, tudo entra: nada do aparelho nem da nuvem é trocado pelo outro. Antes de juntar, fica uma cópia em Dados > Ponto de restauração.
+- **Quem mudou:** se só este aparelho mudou, ele envia; se só a nuvem mudou, ele puxa; se os dois mudaram, o app junta aqui item por item (`juntarEstados`) e depois envia. Na mesma coisa mudada dos dois lados, vale a versão mais nova. Excluir vale, a não ser que o outro lado tenha mexido no item.
+- **Sem ponto de partida** (no primeiro login do aparelho, por exemplo), nada é trocado: entra tudo o que há no aparelho e na nuvem, e o app diz quantos itens só estavam ali. Antes de juntar, fica uma cópia em Dados > Ponto de restauração.
+- **Resposta perdida:** o app guarda o último envio sem resposta (`central.tent`). Se ele tinha chegado, passa a ser o ponto de partida.
+- **Versão antiga do app em outro aparelho:** ela escreve por cima sem ler. O app percebe (`meta.cam` guarda as últimas versões por que a nuvem passou) e junta em vez de aceitar a perda.
 - **Falha de rede:** o app tenta de novo sozinho, e também quando a internet volta ou o app reabre.
 
 ## App Android
