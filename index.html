@@ -2053,7 +2053,7 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after{animation:none !im
 
       <div class="card dcard">
         <h3>Ponto de restauração</h3>
-        <p>Antes de uma sincronização que diminui seus dados, de importar um backup ou de limpar um mês, o app guarda uma cópia neste aparelho.</p>
+        <p>Antes de uma sincronização que diminui seus dados, de juntar este aparelho com a nuvem, de importar um backup ou de limpar um mês, o app guarda uma cópia neste aparelho.</p>
         <div id="restoreBox"></div>
       </div>
 
@@ -2194,6 +2194,8 @@ function blank(){
   };
 }
 let S = load();
+/* como o aparelho estava ao abrir o app: é daí que se parte enquanto não se sabe de qual versão da nuvem ele saiu */
+let INICIO = JSON.stringify(S);
 function load(){
   try{
     const raw = localStorage.getItem(LS_KEY);
@@ -2204,7 +2206,7 @@ function load(){
   }catch(e){ console.error('load', e); return blank(); }
 }
 function save(){
-  S.meta.updatedAt = new Date().toISOString();
+  S.meta.updatedAt = novaVersao(S.meta.updatedAt, window.__base);
   if(window.__base) S.meta.base = window.__base;
   const json = JSON.stringify(S);
   try{ localStorage.setItem(LS_KEY, json); }
@@ -2358,25 +2360,33 @@ function pontoRestauracao(motivo, dados){
 }
 
 /* ===================== Nuvem: comparar e juntar ===================== */
+const ehObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 function igualProf(a, b){
   if(a === b) return true;
   if(!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   for(const k of new Set([...Object.keys(a), ...Object.keys(b)])) if(!igualProf(a[k], b[k])) return false;
   return true;
 }
+const verEstado = x => (x && x.meta && x.meta.updatedAt) || '';
+/* a versão seguinte é a hora de agora, mas sempre depois das que já existem: o relógio de um dos aparelhos pode estar atrasado */
+function novaVersao(...vs){
+  const n = new Date().toISOString(), m = vs.filter(v => Date.parse(v)).sort().pop();
+  return !m || n > m ? n : new Date(Date.parse(m) + 1).toISOString();
+}
 /* junta a versão deste aparelho (l) com a da nuvem (r), que partiram da mesma (b). O que só um lado mudou, vale. Na mesma coisa mudada dos
    dois lados, vale a versão mais nova. Excluir só vale se o outro lado não mexeu no item. Sem b, entra tudo o que existe em qualquer um. */
 function juntarEstados(b, l, r, lNovo){
-  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x), lista = x => Array.isArray(x) && x.every(y => obj(y) && y.id);
-  const mapa = x => { const m = new Map(); x.forEach(y => { let k = y.id; while(m.has(k)) k += '*'; m.set(k, y); }); return m; };
+  const lista = x => Array.isArray(x) && x.every(ehObj);
+  const texto = x => Array.isArray(x) ? '[' + x.map(texto) + ']' : ehObj(x) ? '{' + Object.keys(x).sort().map(k => k + ':' + texto(x[k])) + '}' : JSON.stringify(x);
+  const mapa = x => { const m = new Map(); x.forEach(y => { let k = y.id ? 'i' + y.id : 't' + texto(y); while(m.has(k)) k += '*'; m.set(k, y); }); return m; };
   const um = (b, l, r) => {
     if(igualProf(l, r)) return l;
     if(b !== undefined && igualProf(l, b)) return r;
     if(b !== undefined && igualProf(r, b)) return l;
     if(l === undefined || r === undefined) return l === undefined ? r : l;
-    if(obj(l) && obj(r)){
+    if(ehObj(l) && ehObj(r)){
       const o = {};
-      new Set([...Object.keys(l), ...Object.keys(r)]).forEach(k => { const v = um(obj(b) ? b[k] : undefined, l[k], r[k]); if(v !== undefined) o[k] = v; });
+      new Set([...Object.keys(l), ...Object.keys(r)]).forEach(k => { const v = um(ehObj(b) ? b[k] : undefined, l[k], r[k]); if(v !== undefined) o[k] = v; });
       return o;
     }
     if(lista(l) && lista(r)){
@@ -2388,25 +2398,50 @@ function juntarEstados(b, l, r, lNovo){
   };
   return um(b || undefined, l, r);
 }
-const verEstado = x => (x && x.meta && x.meta.updatedAt) || '';
-/* o que fazer com a versão da nuvem (r) diante da deste aparelho (l). b: a última em que os dois estavam iguais (null se não se sabe);
-   entrou: acabou de entrar na conta, então o que está no aparelho pode nunca ter subido */
-function decidirNuvem(b, l, r, entrou){
-  const n = x => Object.values(x).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0);
+/* o que cada aparelho muda sozinho quando vira o dia: a Caixa do dia de ontem vira tarefa com data, e o plano do dia recomeça */
+function virarDia(o){
+  const t = today();
+  let mudou = false;
+  (o.tasks || []).forEach(x => {
+    if(x.algumDia && x.due){ delete x.algumDia; mudou = true; }
+    if(x.inbox && x.inboxDate && x.inboxDate < t && x.status !== 'done'){
+      x.inbox = false;
+      if(!x.due) x.due = x.inboxDate;
+      mudou = true;
+    }
+  });
+  return mudou;
+}
+const agBranco = ds => ({ds, planejado:false, fechado:false, adiado:{}, fora:[], plano:[]});
+/* o que fazer com a versão da nuvem (r) diante da deste aparelho (l). b: a última em que os dois estavam iguais, se houver; ini: como o
+   aparelho estava ao abrir o app. Devolve subir, puxar, igual, juntar (d: o resultado) ou vazia (perguntar); so: itens que só havia aqui */
+function decidirNuvem(b, l, r, ini){
+  const n = x => Object.values(x).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0), vl = verEstado(l), vr = verEstado(r), vb = verEstado(b);
   if(!r) return {a:'subir', d:l};
-  const vl = verEstado(l), vr = verEstado(r);
   if(vl === vr) return {a:'igual', d:r};
-  if(!n(l)) return {a:'puxar', d:r};
+  if(b && vr === vb) return {a:'subir', d:l};
+  if(!b && !n(l)) return {a:'puxar', d:r};   // aparelho novo. Com b, o vazio foi de propósito
   if(!n(r) && n(l) > 5) return {a:'vazia', d:l, n:n(l)};
-  if(b ? vl === verEstado(b) : !entrou && vr > vl) return {a:'puxar', d:r};
-  if(b ? vr === verEstado(b) : !entrou && vl > vr) return {a:'subir', d:l};
-  const d = juntarEstados(b, l, r, vl > vr);
-  /* sem saber de onde partiram, os ajustes do app ficam com os da conta */
-  if(!b) d.meta = juntarEstados(null, l.meta, r.meta, false);
-  const como = x => igualProf(Object.assign({}, d, {meta:null}), Object.assign({}, x, {meta:null}));
-  if(!b && como(r)) return {a:'puxar', d:r};
-  d.meta = Object.assign({}, d.meta, {updatedAt:new Date().toISOString()});
-  return {a:'juntar', d};
+  /* a nuvem não saiu da versão que este aparelho viu: um aparelho com o app antigo escreveu por cima sem ler. O que falta lá não foi excluído */
+  const cam = (r.meta && r.meta.cam) || [], torta = b && (vr < vb || (cam.length ? vb >= cam[0] && !cam.includes(vb) : !!(b.meta.cam || []).length));
+  if(b && !torta && vl === vb) return {a:'puxar', d:r};
+  /* a virada do dia não conta como mudança de ninguém */
+  const doDia = x => { const o = JSON.parse(JSON.stringify(x)), a = o.meta && o.meta.ag; virarDia(o); if(a && a.ds < today()) o.meta.ag = agBranco(today()); return o; };
+  const L = doDia(l), R = doDia(r);
+  let d, so = 0;
+  if(b && !torta) d = juntarEstados(doDia(b), L, R, vl > vr);
+  else{
+    /* sem ponto de partida comum: entra tudo o que havia de cada lado e, por cima, o que mudou desde que o app abriu */
+    const i = !b && ini ? doDia(ini) : L;
+    Object.keys(i).forEach(k => { if(!Array.isArray(i[k])) return; const ids = new Set((R[k] || []).map(x => x && x.id)); so += i[k].filter(x => x && x.id && !ids.has(x.id)).length; });
+    const u = juntarEstados(null, i, R, verEstado(i) > vr);
+    if(!b) u.meta = juntarEstados(null, i.meta, R.meta, false);   // os ajustes do app ficam com os da conta
+    d = i === L ? u : juntarEstados(i, L, u, true);
+  }
+  const sem = x => { const o = Object.assign({}, x, {meta:b ? Object.assign({}, x.meta) : 0}); if(b) ['updatedAt', 'cam', 'base', 'tent'].forEach(k => delete o.meta[k]); return o; };
+  if(igualProf(sem(d), sem(R))) return {a:'puxar', d:r, so:0};
+  d.meta = Object.assign({}, d.meta, {updatedAt:novaVersao(vl, vr)});
+  return {a:'juntar', d, r, so};
 }
 
 /* ===================== Projetos ===================== */
@@ -2763,7 +2798,7 @@ function agCap(){ const n = +S.meta.agCap; return [3, 5, 7].includes(n) ? n : 5;
 function agEstado(){
   const t = today();
   let a = S.meta.ag;
-  if(!a || typeof a !== 'object' || a.ds !== t) a = S.meta.ag = {ds:t, planejado:false, fechado:false, adiado:{}, fora:[], plano:[]};
+  if(!a || typeof a !== 'object' || a.ds !== t) a = S.meta.ag = agBranco(t);
   if(!a.adiado || typeof a.adiado !== 'object') a.adiado = {};
   if(!Array.isArray(a.fora)) a.fora = [];
   if(!Array.isArray(a.plano)) a.plano = [];
@@ -5217,18 +5252,7 @@ function migrateV5(){
 }
 function render(){
   migrateV5();
-  /* migrar itens da caixa do dia de dias anteriores */
-  const _t = today();
-  let _dirty = false;
-  S.tasks.forEach(x => {
-    if(x.algumDia && x.due){ delete x.algumDia; _dirty = true; }
-    if(x.inbox && x.inboxDate && x.inboxDate < _t && x.status !== 'done'){
-      x.inbox = false;
-      if(!x.due) x.due = x.inboxDate;
-      _dirty = true;
-    }
-  });
-  if(_dirty) try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
+  if(virarDia(S)) try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
   renderSide();
   if(VIEW === 'hoje') renderHoje();
   else if(VIEW === 'tarefas') renderTarefas();
@@ -6913,8 +6937,8 @@ function finMesHoje(){ const [a, m] = today().split('-').map(Number); FIN_ANO = 
    meia-noite em Londres, ainda 30 de novembro aqui */
 function finData(v){
   const t = String(v == null ? '' : v).trim();
-  let m = /^(\d{4})[-\/.]?(\d{2})[-\/.]?(\d{2})/.exec(t);
-  if(m) return m[1] + '-' + m[2] + '-' + m[3];
+  let m = /^(\d{4})(\d{2})(\d{2})/.exec(t) || /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(t);
+  if(m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
   m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/.exec(t);
   return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
 }
@@ -6932,39 +6956,48 @@ function finDiaSync(){
   if(VIEW !== 'financas' || !FIN_DIA || FIN_DIA === today() || POP || $('#mback').classList.contains('on')) return;
   renderFinancas();
 }
-/* quanto falta de cada fixa no mês (0 = paga; sem nada lançado, ela não entra aqui). Vale o lançamento com o mesmo nome ("Conta de luz" é o
-   mesmo que "Luz") ou com nome e valor parecidos ("Fatura Nubank", "Aluguel dezembro"). Com o mesmo nome e bem menos dinheiro, foi só uma
-   parte ("Mercado" 80 de 900). Cada lançamento vale para uma fixa só, a não ser que traga o nome de várias e o valor da soma ("Aluguel e
-   condomínio"). FIN_GER: palavras que não dizem de que conta se trata. FIN_COM: as que aparecem em contas diferentes. */
+/* quanto falta de cada fixa no mês (0 = paga; sem nada lançado, ela não entra aqui).
+   Vale o lançamento com o mesmo nome ("Conta de luz" é o mesmo que "Luz") ou com nome e valor parecidos ("Aluguel dezembro"). Cada lançamento
+   vale para uma fixa só, a não ser que traga o nome de várias e o valor da soma ("Aluguel e condomínio"). O que se compra várias vezes no mês
+   (FIN_VEZES), ou pago com bem menos do que o valor, conta só o que falta ("Mercado" 80 de 900).
+   FIN_GER: palavras que não dizem de que conta se trata (FIN_COB: as de cobrança). FIN_COM: as que aparecem em contas diferentes. */
 const FIN_LIG = new Set('de do da dos das os as no na em com para por br'.split(' '));
-const FIN_GER = new Set(('conta pagamento pagto pgto mensalidade fatura assinatura boleto plano debito deb aut autom automatico pix ted doc cartao parcela prestacao financiamento mes mensal ref ' +
-  'janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro jan fev mar abr mai jun jul ago set out nov dez').split(' '));
-const FIN_COM = new Set('aluguel seguro carro moto casa apartamento apto escola colegio curso aula consulta saude academia celular mercado taxa imposto'.split(' '));
+const FIN_COB = 'conta fatura mensalidade assinatura plano cartao parcela prestacao financiamento'.split(' ');
+const FIN_GER = new Set([...FIN_COB, ...('pagamento pagto pgto boleto debito deb aut autom automatico pix ted doc mes mensal ref ' +
+  'janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro jan fev mar abr mai jun jul ago set out nov dez').split(' ')]);
+const FIN_COM = new Set('seguro carro moto casa apartamento apto escola colegio curso aula consulta saude academia celular mercado taxa imposto'.split(' '));
+const FIN_VEZES = new Set('mercado supermercado feira padaria acougue farmacia gasolina combustivel uber transporte restaurante delivery lazer diarista faxina faxineira terapia psicologa psicologo'.split(' '));
 function finFalta(fixas, fs){
-  const pal = x => { const t = [...new Set(semAcento(x || '').split(/[^a-z0-9]+/).filter(w => w.length > 1 && !/^\d+$/.test(w) && !FIN_LIG.has(w)))], e = t.filter(w => !FIN_GER.has(w)); return {t, e}; };
+  const pal = x => { const t = [...new Set(semAcento(x || '').split(/[^a-z0-9]+/).filter(w => w.length > 1 && !/^\d+$/.test(w) && !FIN_LIG.has(w)))], e = t.filter(w => !FIN_GER.has(w)); return {t, e, cob:t.some(w => FIN_COB.includes(w))}; };
+  const todas = (a, b) => a.every(k => b.includes(k)), soma = xs => xs.reduce((a, x) => a + x.v, 0);
   /* 3: mesmo nome; 2: um nome está inteiro no outro; 1: só parte em comum. A conta costuma subir, por isso o limite de cima é mais largo */
   const nota = (a, w, r) => {
     const esp = a.e.length && w.e.length, A = esp ? a.e : a.t, W = esp ? w.e : w.t, c = A.filter(k => W.includes(k));
     if(!c.length) return 0;
-    if((c.length === A.length && c.length === W.length) || (!a.e.length && !w.e.length)) return 3;
+    if((todas(A, W) && todas(W, A)) || (!a.e.length && !w.e.length)) return 3;
     const forte = c.some(k => !FIN_COM.has(k)), entre = (de, ate) => r >= de && r <= ate;
-    if(c.length === W.length) return entre(forte ? .4 : .87, forte ? 3 : 1.25) ? 2 : 0;
-    if(c.length === A.length) return entre(forte ? .7 : .87, forte ? 3 : 1.25) ? 2 : 0;
+    if(todas(W, A)) return entre(forte ? .4 : .84, forte ? 3 : 1.25) ? 2 : 0;
+    if(todas(A, W)) return entre(forte ? (w.cob ? .25 : .7) : .84, forte ? 3 : 1.25) ? 2 : 0;
     return forte && entre(.7, 1.5) ? 1 : 0;
   };
   const fxs = fixas.map(f => ({id:f.id, w:pal(f.name), v:finNumero(f), iguais:[]})).filter(x => x.w.t.length);
   const ls = fs.filter(f => f.type === 'despesa' && finNumero(f) > 0).map(f => ({w:pal(f.title), v:finNumero(f)})), falta = new Map(), pares = [];
   ls.forEach(l => {
-    const js = fxs.filter(x => x.w.e.length && x.w.e.every(k => l.w.e.includes(k))), t = js.reduce((a, x) => a + x.v, 0);
-    if(js.length > 1 && t > 0 && Math.abs(l.v / t - 1) <= .25 && js.every(x => x.w.e.some(k => js.every(y => y === x || !y.w.e.includes(k))))){ js.forEach(x => falta.set(x.id, 0)); return; }
+    /* um pagamento de várias: "Aluguel e condomínio" tem o nome de cada uma; "Claro" está no nome de "Internet Claro" e "Celular Claro" */
+    const a = fxs.filter(x => x.w.e.length && todas(x.w.e, l.w.e)), b = l.w.e.length ? fxs.filter(x => x.w.e.length > l.w.e.length && todas(l.w.e, x.w.e)) : [];
+    const perto = (xs, d) => xs.length > 1 && soma(xs) > 0 && Math.abs(l.v / soma(xs) - 1) <= d;
+    const js = perto(a, .25) && a.every(x => x.w.e.some(k => a.every(y => y === x || !y.w.e.includes(k)))) ? a : perto(b, .1) ? b : null;
+    if(js){ js.forEach(x => falta.set(x.id, 0)); return; }
     fxs.forEach(x => { const r = x.v > 0 ? l.v / x.v : 1, n = nota(x.w, l.w, r); if(n) pares.push({x, l, n, dif:Math.abs(r - 1)}); });
   });
   pares.sort((p, q) => q.n - p.n || p.dif - q.dif).forEach(({x, l, n}) => {
     if(l.usado || (falta.has(x.id) && !(n === 3 && x.iguais.length))) return;
     l.usado = true;
-    if(n === 3) x.iguais.push(l.v);
-    const t = x.iguais.reduce((a, v) => a + v, 0), m = Math.max(0, ...x.iguais);
-    falta.set(x.id, n < 3 || (x.iguais.length > 1 ? m >= x.v * .7 : m >= x.v * .4) || t >= x.v ? 0 : Math.round((x.v - t) * 100) / 100);
+    if(n < 3){ falta.set(x.id, 0); return; }
+    x.iguais.push(l);
+    /* "Fatura Nubank" e "Conta de luz" são a conta inteira, seja qual for o valor */
+    const t = soma(x.iguais), paga = x.iguais.some(y => y.w.cob) ? true : x.w.e.some(k => FIN_VEZES.has(k)) ? t >= x.v * .95 : t >= x.v || x.iguais.some(y => y.v >= x.v * .25);
+    falta.set(x.id, paga ? 0 : Math.round((x.v - t) * 100) / 100);
   });
   return falta;
 }
@@ -7094,7 +7127,7 @@ function openFixa(id){
       '<div class="field"><label>Valor mensal (R$)</label><input class="inp mono money" id="f_fxamt" type="text" inputmode="numeric" autocomplete="off" value="' + (d.amount ? moneyFmt(d.amount) : '') + '" placeholder="R$ 0,00" style="width:100%"></div>' +
       '<div class="field"><label>Categoria</label><input class="inp" id="f_fxcat" value="' + esc(d.category || '') + '" list="fincatlist" style="width:100%"></div>' +
     '</div>' +
-    '<p class="vsub" style="margin:8px 0 0; font-size:11.5px">Ela conta como paga quando um lançamento do mês tem o nome dela, ou nome e valor parecidos. Se foi só uma parte, conta o que falta. Use o nome que aparece no extrato.</p>';
+    '<p class="vsub" style="margin:8px 0 0; font-size:11.5px">Ela conta como paga quando um lançamento do mês tem o nome dela, ou nome e valor parecidos. Mercado, farmácia e outras compras que se repetem contam só o que falta. Use o nome que aparece no extrato.</p>';
   const foot = (M.id ? '<button class="btn btn-danger" data-action="excluir-fixa">Excluir</button>' : '') +
     '<div class="grow"></div><button class="btn btn-ghost" data-action="fechar-modal">Cancelar</button>' +
     '<button class="btn btn-primary" data-action="salvar-fixa">Salvar</button>';
@@ -9257,7 +9290,7 @@ function doImport(file){
     if(!ok) return;
     pontoRestauracao('importação de backup');
     const b = blank();
-    S = Object.assign(b, o, {meta:Object.assign(b.meta, o.meta)});
+    S = Object.assign(b, o, {meta:Object.assign(b.meta, o.meta)}); INICIO = '';
     save(); applyTheme(); render();
     toast('Backup importado.');
   };
@@ -10209,7 +10242,7 @@ document.addEventListener('click', e => {
     if(!confirm('Voltar os dados para a cópia de ' + fmtDT(rp.at) + ' (' + rp.itens + ' itens)?\n\nO estado atual vira a nova cópia de restauração.')) return;
     const atual = S;
     const b = blank();
-    S = Object.assign(b, rp.data, {meta:Object.assign(b.meta, rp.data.meta || {})});
+    S = Object.assign(b, rp.data, {meta:Object.assign(b.meta, rp.data.meta || {})}); INICIO = '';
     pontoRestauracao('restaurar uma cópia', atual);
     save(); applyTheme(); render(); toast('Dados restaurados.');
     return;
@@ -10296,7 +10329,7 @@ document.addEventListener('click', e => {
   if(a === 'zerar'){
     if(!confirm('Apagar TODOS os dados do Central neste navegador?')) return;
     if(!confirm('Última confirmação: sem backup, não há como recuperar. Apagar mesmo?')) return;
-    S = blank(); save(); applyTheme(); render(); toast('Dados apagados.');
+    S = blank(); INICIO = ''; save(); applyTheme(); render(); toast('Dados apagados.');
     return;
   }
   if(a === 'apagar-feitas'){
@@ -11570,9 +11603,11 @@ function exportarNoApp(json, nome){
 /* ===================== Início ===================== */
 window.__central = {
   get: () => S,
-  /* anota de qual versão da nuvem saiu o que está neste aparelho */
-  marcar: v => {
-    window.__base = S.meta.base = v;
+  inicio: () => INICIO ? JSON.parse(INICIO) : null,
+  /* anota de qual versão da nuvem saiu o que está neste aparelho, e as que ele tentou mandar */
+  marcar: (v, t) => { window.__base = S.meta.base = v; S.meta.tent = t; window.__central.guardar(); },
+  tentar: t => { S.meta.tent = t; window.__central.guardar(); },
+  guardar: () => {
     /* com duas abas abertas, o que está guardado pode ser da outra, e mais novo */
     try{ if((localStorage.getItem(LS_KEY) || '').includes(verEstado(S))) localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
   },
@@ -11651,7 +11686,7 @@ nativeInit();
 <script type="module">
 /* Sincronização com Firebase. Se a config não estiver preenchida, o app segue 100% local.
    A nuvem guarda um documento com tudo. Cada envio é uma transação: lê a nuvem, compara com a última versão que este aparelho viu e só
-   então escreve. Se outro aparelho salvou no meio, as duas versões são juntadas (decidirNuvem). */
+   então escreve. Se outro aparelho salvou no meio, o que veio de lá é juntado aqui primeiro (decidirNuvem) e só depois sobe. */
 try{
   const cfg = window.FIREBASE_CONFIG || {};
   const setSt = t => { const el = document.getElementById('syncStatus'); if(el) el.textContent = t; };
@@ -11662,13 +11697,15 @@ try{
     const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
     const { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged, signOut } =
       await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-    const { getFirestore, doc, onSnapshot, runTransaction } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+    const fsm = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'), { doc, onSnapshot, runTransaction } = fsm;
 
     const app = initializeApp(cfg);
-    const auth = getAuth(app), db = getFirestore(app);
+    const auth = getAuth(app);
+    let db = null;
     const C = window.__central, BASE = 'central.base';
-    /* base: a última versão em que o aparelho e a nuvem estavam iguais. vez (o login) e rodada (o envio) calam as respostas atrasadas */
-    let ref = null, uid = '', base = null, entrou = false, vez = 0, rodada = 0, ocupado = false, denovo = false, escrita = '', recusou = false;
+    /* base: a última versão em que o aparelho e a nuvem estavam iguais. tent: as versões que este aparelho tentou mandar.
+       vez (o login) e rodada (o envio) calam as respostas atrasadas */
+    let ref = null, uid = '', base = null, tent = [], vez = 0, rodada = 0, ocupado = false, denovo = false, recusou = false;
     let parar = null, timer = null, repete = null, espera = 0, vigia = null, applying = false;
 
     /* a base só serve se foi mesmo dela que saiu o que está neste aparelho (com duas abas abertas, pode não ser) */
@@ -11680,15 +11717,29 @@ try{
       const t = JSON.stringify({uid, d});
       base = JSON.parse(t).d;
       try{ localStorage.setItem(BASE, t); }catch(e){ try{ localStorage.removeItem(BASE); }catch(_){} }
-      C.marcar(verEstado(base));
+      C.marcar(verEstado(base), tent);
     };
-    const copia = () => { const o = JSON.parse(JSON.stringify(C.get())); delete o.meta.base; return o; };
+    /* a versão anterior do app guardava uma cópia da nuvem no aparelho. Se ela é igual ao que havia aqui ao abrir, foi dela que ele partiu */
+    let antiga = null, desistiu = false;
+    const baseAntiga = async u => {
+      if(localStorage.getItem(BASE)) return null;
+      try{
+        const velha = fsm.initializeFirestore(app, {localCache:fsm.persistentLocalCache()});
+        await fsm.disableNetwork(velha);
+        let sn = null;
+        try{ sn = await fsm.getDocFromCache(doc(velha, 'users', u, 'data', 'state')); }catch(e){}
+        if(desistiu) return null;
+        await fsm.terminate(velha);
+        await fsm.clearIndexedDbPersistence(velha).catch(() => {});
+        const d = sn && sn.exists() && !sn.metadata.hasPendingWrites ? sn.data() : null;
+        return d && verEstado(d) && verEstado(d) === verEstado(C.inicio()) ? {u, d} : null;
+      }catch(e){ return null; }
+    };
+    const copia = () => { const o = JSON.parse(JSON.stringify(C.get())); ['base', 'tent', 'cam'].forEach(k => delete o.meta[k]); return o; };
     const aplicar = d => { applying = true; try{ C.set(JSON.parse(JSON.stringify(d))); }finally{ applying = false; } };
     /* o que o Dados mostra quando a nuvem falha */
     const MOTIVO = {'permission-denied':'a nuvem recusou o acesso', unauthenticated:'o login venceu, saia e entre de novo', 'resource-exhausted':'o limite de uso da nuvem acabou por hoje', 'invalid-argument':'a nuvem não aceitou os dados (o limite é 1 MB)'};
     const erroSt = e => { const cod = String((e && (e.code || e.message)) || e); setSt('Erro: ' + (MOTIVO[cod] || 'a nuvem não respondeu') + ' (' + cod + ')'); return cod; };
-    /* o aparelho tem algum item que a nuvem não tem */
-    const sobra = (l, r) => Object.keys(l).some(k => { if(!Array.isArray(l[k])) return false; const ids = new Set((r[k] || []).map(x => x && x.id)); return l[k].some(x => x && x.id && !ids.has(x.id)); });
     const falta = () => !base || verEstado(C.get()) !== verEstado(base);
 
     /* com internet e o app na tela, um minuto sem conseguir já é falha. Em segundo plano ou sem internet, a contagem recomeça */
@@ -11712,11 +11763,19 @@ try{
       if(navigator.onLine === false){ setSt('Sem internet. As mudanças sobem quando a conexão voltar.'); return; }
       ocupado = true; denovo = false;
       if(!vigia) vigiar();
-      const minha = ++rodada, b = base, novo = entrou, aqui = copia();
-      const ler = subir => runTransaction(db, async tx => {
+      setSt(base && falta() ? 'Enviando…' : 'Conectando…');
+      const minha = ++rodada, b = base, aqui = copia();
+      const ler = forcar => runTransaction(db, async tx => {
         if(minha !== rodada) throw new Error('cancelado');
-        const sn = await tx.get(ref), x = subir ? {a:'subir', d:aqui} : decidirNuvem(b, aqui, sn.exists() ? sn.data() : null, novo);
-        if(x.a === 'subir' || x.a === 'juntar'){ escrita = verEstado(x.d); tx.set(ref, x.d); }
+        const sn = await tx.get(ref), r = sn.exists() ? sn.data() : null, vr = verEstado(r), v = verEstado(aqui);
+        /* se o que está lá é o que este aparelho mandou (e a resposta se perdeu), foi de lá que ele partiu */
+        const x = forcar ? {a:'subir', d:aqui} : decidirNuvem(r && tent.includes(vr) ? r : b, aqui, r, b ? null : C.inicio());
+        if(x.a === 'subir'){
+          /* cam: as últimas versões por que a nuvem passou, para saber se uma versão saiu de outra */
+          aqui.meta.cam = [...new Set([...((r && r.meta && r.meta.cam) || []), ...(vr ? [vr] : []), v])].slice(-60);
+          if(!tent.includes(v)){ tent = [...tent, v].slice(-20); C.tentar(tent); }
+          tx.set(ref, aqui);
+        }
         return x;
       });
       let x;
@@ -11736,21 +11795,20 @@ try{
         return;
       }
       if(minha !== rodada) return;
-      ocupado = false; entrou = false;
+      ocupado = false;
       /* o que foi anotado enquanto a nuvem respondia entra junto e sobe em seguida */
       const mexeu = verEstado(C.get()) !== verEstado(aqui);
       if(x.a === 'puxar' || x.a === 'juntar'){
-        const junta = novo && x.a === 'juntar';
-        if(junta || (!b && sobra(aqui, x.d))) pontoRestauracao('sincronizar com a nuvem');
+        if(!b && contaItens(C.get())) pontoRestauracao('sincronizar com a nuvem');
         let d = x.d;
-        if(mexeu){ d = juntarEstados(aqui, copia(), x.d, true); d.meta = Object.assign({}, d.meta, {updatedAt:new Date().toISOString()}); }
+        if(mexeu){ d = juntarEstados(aqui, copia(), x.d, true); d.meta = Object.assign({}, d.meta, {updatedAt:novaVersao(verEstado(C.get()), verEstado(x.d))}); }
         aplicar(d);
-        if(junta) toast('Juntei o que estava neste aparelho com o que estava na nuvem.');
+        if(x.so) toast('Juntei este aparelho com a nuvem: ' + x.so + (x.so === 1 ? ' item só estava aqui.' : ' itens só estavam aqui.'));
       }
-      guardarBase(x.d);
+      guardarBase(x.a === 'juntar' ? x.r : x.d);
       parou(); nuvem(''); setSt('Sincronizado · ' + new Date().toTimeString().slice(0, 5));
       ouvir();
-      if(denovo || mexeu) sincronizar();
+      if(denovo || mexeu || x.a === 'juntar') sincronizar();
     };
     /* outro aparelho salvou: vai buscar */
     const ouvir = () => {
@@ -11759,11 +11817,11 @@ try{
       parar = onSnapshot(ref, sn => {
         if(minha !== vez || sn.metadata.fromCache || sn.metadata.hasPendingWrites || !sn.exists()) return;
         const v = verEstado(sn.data());
-        if(v !== verEstado(base) && v !== escrita) sincronizar();
+        if(v !== verEstado(base) && !tent.includes(v)) sincronizar();
       }, e => { if(minha !== vez) return; parar = null; erroSt(e); nuvem('erro'); });
     };
     const zerar = () => {
-      vez++; rodada++; ocupado = denovo = recusou = false; escrita = '';
+      vez++; rodada++; ocupado = denovo = recusou = false;
       clearTimeout(timer); parou();
       if(parar){ parar(); parar = null; }
     };
@@ -11807,7 +11865,7 @@ try{
     };
     window.__entrar = doLogin;
     /* sair por escolha não vira aviso no Agora; o ouvinte para antes, porque sem login ele perde a permissão */
-    const doLogout = () => { try{ localStorage.setItem('central.semNuvem', '1'); }catch(e){} zerar(); ref = null; return signOut(auth); };
+    const doLogout = () => { try{ localStorage.setItem('central.semNuvem', '1'); }catch(e){} zerar(); ref = null; window.__base = ''; return signOut(auth); };
 
     const bLogin = document.getElementById('syncLogin');
     const bLogout = document.getElementById('syncLogout');
@@ -11816,12 +11874,13 @@ try{
     if(bLogout) bLogout.onclick = doLogout;
     if(bSide) bSide.onclick = () => auth.currentUser ? doLogout() : doLogin();
 
-    onAuthStateChanged(auth, user => {
+    onAuthStateChanged(auth, async user => {
       zerar();
+      const minha = vez;
       document.documentElement.classList.toggle('logged', !!user);
       const inf = document.getElementById('syncInfo');
       if(!user){
-        ref = null; uid = ''; base = null; entrou = true;
+        ref = null; uid = ''; base = null; window.__base = '';
         if(bLogin) bLogin.style.display = '';
         if(bLogout) bLogout.style.display = 'none';
         if(inf) inf.textContent = '–';
@@ -11837,8 +11896,16 @@ try{
       try{ localStorage.removeItem('central.semNuvem'); }catch(e){}
       nuvem('');
       setSt('Conectando…');
-      uid = user.uid; ref = doc(db, 'users', uid, 'data', 'state'); base = lerBase();
-      if(!base && C.get().meta.base) entrou = true;
+      ref = null; uid = user.uid; base = lerBase(); tent = C.get().meta.tent || [];
+      if(!db && !base){
+        /* no máximo 5 segundos: se essa leitura travar, a sincronização segue sem ela */
+        antiga = antiga || Promise.race([baseAntiga(uid), new Promise(ok => setTimeout(() => { desistiu = true; ok(null); }, 5000))]);
+        const b = await antiga;
+        if(minha !== vez) return;
+        if(b && b.u === uid) guardarBase(b.d);
+      }
+      if(!db){ db = fsm.getFirestore(app); if(desistiu) fsm.enableNetwork(db).catch(() => {}); }
+      ref = doc(db, 'users', uid, 'data', 'state');
       sincronizar();
     });
   }

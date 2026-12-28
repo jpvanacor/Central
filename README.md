@@ -102,7 +102,7 @@ O aparelho guarda tudo (localStorage) e a nuvem (Firestore) guarda um documento 
 
 - **Ler antes de escrever:** cada envio é uma transação. O app lê a nuvem, compara com a última versão que este aparelho viu (`central.base`) e só então escreve. Sem conseguir ler, nada sobe.
 - **Quem mudou:** se só este aparelho mudou, ele envia; se só a nuvem mudou, ele puxa; se os dois mudaram, junta item por item (`juntarEstados`). Na mesma coisa mudada dos dois lados, vale a versão mais nova. Excluir vale, a não ser que o outro lado tenha mexido no item.
-- **Ao entrar na conta** com coisas anotadas antes no aparelho, tudo entra: nada do aparelho nem da nuvem é trocado pelo outro. Antes de juntar, fica uma cópia em Dados > Restaurar.
+- **Ao entrar na conta** com coisas anotadas antes no aparelho, tudo entra: nada do aparelho nem da nuvem é trocado pelo outro. Antes de juntar, fica uma cópia em Dados > Ponto de restauração.
 - **Falha de rede:** o app tenta de novo sozinho, e também quando a internet volta ou o app reabre.
 
 ## App Android
