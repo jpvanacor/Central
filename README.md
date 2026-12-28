@@ -96,6 +96,15 @@ Mesma estrutura das Tarefas, pensada como agenda:
 - **Semana** (toque no título): grade hábito × dia, de segunda a domingo, com quantos foram feitos dos planejados e ‹ › para as semanas anteriores. Os **Arquivados** também ficam ali.
 - **No Android:** o hábito com horário avisa naquela hora, se ainda faltar, com a versão de 2 minutos (ou o gatilho) e a nota; o botão **Feito** do aviso marca o hábito. Horário de madrugada (00:00 a 04:59) conta como o fim da noite: o aviso toca na madrugada seguinte e marca o dia do hábito.
 
+## Sincronização
+
+O aparelho guarda tudo (localStorage) e a nuvem (Firestore) guarda um documento com a mesma coisa em `users/<uid>/data/state`.
+
+- **Ler antes de escrever:** cada envio é uma transação. O app lê a nuvem, compara com a última versão que este aparelho viu (`central.base`) e só então escreve. Sem conseguir ler, nada sobe.
+- **Quem mudou:** se só este aparelho mudou, ele envia; se só a nuvem mudou, ele puxa; se os dois mudaram, junta item por item (`juntarEstados`). Na mesma coisa mudada dos dois lados, vale a versão mais nova. Excluir vale, a não ser que o outro lado tenha mexido no item.
+- **Ao entrar na conta** com coisas anotadas antes no aparelho, tudo entra: nada do aparelho nem da nuvem é trocado pelo outro. Antes de juntar, fica uma cópia em Dados > Restaurar.
+- **Falha de rede:** o app tenta de novo sozinho, e também quando a internet volta ou o app reabre.
+
 ## App Android
 
 **Instalar ou atualizar.** No celular, abra o link do APK, baixe e toque no arquivo. Na primeira vez o Android pede para permitir instalação pelo Chrome. Atualizar é igual: baixe o novo e instale por cima, os dados ficam.

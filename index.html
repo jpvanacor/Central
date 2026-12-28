@@ -629,7 +629,7 @@ pre.fmt{
 .fn-i .vl.in{color:var(--good)}
 @media (hover:hover) and (pointer:fine){ .fn-i:hover, .fn-l[data-action]:hover, .fn-sub button:not(.fn-mais):hover, .fn-cat:hover{background:var(--surface2)} }
 @media (min-width:761px){ .fn-novo{display:inline-flex; margin:0 4px 0 10px} }
-@media (max-width:760px){ #view-financas .fn-lista{margin-bottom:12px} }
+@media (max-width:760px){ #view-financas .fn-lista{margin-bottom:12px} html:not(.assist) #view-financas .fn-lista{margin-bottom:64px} }
 
 /* busca */
 .gres .gi{display:inline-flex; align-items:center; justify-content:center}
@@ -1484,7 +1484,7 @@ html[data-theme="dark"] .ag-card.k-l .ag-rot svg{color:var(--warn)}
   color:var(--ink); font:inherit; text-align:left; cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .ag-alt:hover, .ag-depois:hover{background:var(--surface2)} }
 .ag-alt-t{display:flex; align-items:flex-start; gap:7px; min-width:0; font-size:15px; font-weight:650}
-.ag-alt-t .tx{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.3; overflow-wrap:anywhere}
+.ag-alt-t .tx{display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; overflow:hidden; line-height:1.3; overflow-wrap:anywhere}
 .ag-alt-t .ag-em{margin:0}
 .ag-alt-ic{display:inline-flex; flex:none; margin-top:2px; color:var(--muted)}
 .ag-alt-ic svg{width:15px; height:15px}
@@ -1970,7 +1970,7 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after{animation:none !im
   <section class="view" id="view-financas">
     <div class="tk-top">
       <h1 class="vtitle tk-tit so">Finanças</h1>
-      <div class="fn-mes" id="finMes"></div>
+      <div class="fn-mes" id="finMes"><button class="icon-btn" data-action="fin-prev" aria-label="Mês anterior" title="Mês anterior"></button><span aria-live="polite"></span><button class="icon-btn" data-action="fin-next" aria-label="Próximo mês" title="Próximo mês"></button></div>
       <button class="btn btn-primary btn-sm fn-novo" data-action="nova-transacao">+ Lançamento</button>
       <button class="icon-btn" data-action="fin-opcoes" aria-haspopup="menu" aria-label="Opções de Finanças" title="Opções de Finanças"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></button>
     </div>
@@ -2205,6 +2205,7 @@ function load(){
 }
 function save(){
   S.meta.updatedAt = new Date().toISOString();
+  if(window.__base) S.meta.base = window.__base;
   const json = JSON.stringify(S);
   try{ localStorage.setItem(LS_KEY, json); }
   catch(e){ toast('Falha ao salvar no navegador: ' + e.message); }
@@ -2354,6 +2355,58 @@ function pontoRestauracao(motivo, dados){
     const d = dados || S;
     localStorage.setItem('central.restore', JSON.stringify({at:new Date().toISOString(), motivo, itens:contaItens(d), data:d}));
   }catch(e){}
+}
+
+/* ===================== Nuvem: comparar e juntar ===================== */
+function igualProf(a, b){
+  if(a === b) return true;
+  if(!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  for(const k of new Set([...Object.keys(a), ...Object.keys(b)])) if(!igualProf(a[k], b[k])) return false;
+  return true;
+}
+/* junta a versão deste aparelho (l) com a da nuvem (r), que partiram da mesma (b). O que só um lado mudou, vale. Na mesma coisa mudada dos
+   dois lados, vale a versão mais nova. Excluir só vale se o outro lado não mexeu no item. Sem b, entra tudo o que existe em qualquer um. */
+function juntarEstados(b, l, r, lNovo){
+  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x), lista = x => Array.isArray(x) && x.every(y => obj(y) && y.id);
+  const mapa = x => { const m = new Map(); x.forEach(y => { let k = y.id; while(m.has(k)) k += '*'; m.set(k, y); }); return m; };
+  const um = (b, l, r) => {
+    if(igualProf(l, r)) return l;
+    if(b !== undefined && igualProf(l, b)) return r;
+    if(b !== undefined && igualProf(r, b)) return l;
+    if(l === undefined || r === undefined) return l === undefined ? r : l;
+    if(obj(l) && obj(r)){
+      const o = {};
+      new Set([...Object.keys(l), ...Object.keys(r)]).forEach(k => { const v = um(obj(b) ? b[k] : undefined, l[k], r[k]); if(v !== undefined) o[k] = v; });
+      return o;
+    }
+    if(lista(l) && lista(r)){
+      const B = mapa(lista(b) ? b : []), L = mapa(l), R = mapa(r), o = [];
+      new Set([...(lNovo ? L : R).keys(), ...(lNovo ? R : L).keys()]).forEach(k => { const v = um(B.get(k), L.get(k), R.get(k)); if(v !== undefined) o.push(v); });
+      return o;
+    }
+    return lNovo ? l : r;
+  };
+  return um(b || undefined, l, r);
+}
+const verEstado = x => (x && x.meta && x.meta.updatedAt) || '';
+/* o que fazer com a versão da nuvem (r) diante da deste aparelho (l). b: a última em que os dois estavam iguais (null se não se sabe);
+   entrou: acabou de entrar na conta, então o que está no aparelho pode nunca ter subido */
+function decidirNuvem(b, l, r, entrou){
+  const n = x => Object.values(x).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0);
+  if(!r) return {a:'subir', d:l};
+  const vl = verEstado(l), vr = verEstado(r);
+  if(vl === vr) return {a:'igual', d:r};
+  if(!n(l)) return {a:'puxar', d:r};
+  if(!n(r) && n(l) > 5) return {a:'vazia', d:l, n:n(l)};
+  if(b ? vl === verEstado(b) : !entrou && vr > vl) return {a:'puxar', d:r};
+  if(b ? vr === verEstado(b) : !entrou && vl > vr) return {a:'subir', d:l};
+  const d = juntarEstados(b, l, r, vl > vr);
+  /* sem saber de onde partiram, os ajustes do app ficam com os da conta */
+  if(!b) d.meta = juntarEstados(null, l.meta, r.meta, false);
+  const como = x => igualProf(Object.assign({}, d, {meta:null}), Object.assign({}, x, {meta:null}));
+  if(!b && como(r)) return {a:'puxar', d:r};
+  d.meta = Object.assign({}, d.meta, {updatedAt:new Date().toISOString()});
+  return {a:'juntar', d};
 }
 
 /* ===================== Projetos ===================== */
@@ -2979,6 +3032,16 @@ function agNuvemHTML(){
     (NUVEM === 'fora' ? '<button class="icon-btn sm" data-action="nuvem-dispensar" aria-label="Agora não">' + licn('x') + '</button>' : '') + '</div>';
 }
 ['online', 'offline'].forEach(ev => window.addEventListener(ev, () => { if(NUVEM && VIEW === 'hoje' && agAtivo() && !agOcupado()) renderAgora(); }));
+/* o texto digitado em Agora atravessa a reabertura do app */
+function agRascunho(guardar){
+  try{
+    const i = $('#agInp'), t = guardar ? (i ? i.value.trim() : '') : sessionStorage.getItem('central.rascunho');
+    if(!t) return;
+    if(guardar){ sessionStorage.setItem('central.rascunho', t); return; }
+    sessionStorage.removeItem('central.rascunho');
+    i.value = t; agPreview();
+  }catch(e){}
+}
 function agBackupHTML(){
   if(!S.tasks.length && !S.habits.length) return '';
   const lbk = S.meta.lastBackupAt, d = lbk ? Math.floor((Date.now() - new Date(lbk).getTime()) / 864e5) : null;
@@ -5710,6 +5773,7 @@ function tick(){
   }
   if(VIEW === 'lembretes') lmAgoraSync();
   if(VIEW === 'habitos') hbDiaSync();
+  if(VIEW === 'financas') finDiaSync();
   if(VIEW === 'hoje') agTick();
 }
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ hbDiaSync(); agTick(); } });
@@ -6845,29 +6909,66 @@ let FIN_MES = new Date().getMonth(), FIN_ANO = new Date().getFullYear(), FIN_REF
 function fmtR(v){ return 'R$ ' + Math.abs(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 const finMesTela = () => FIN_ANO + '-' + pad(FIN_MES + 1);
 function finMesHoje(){ const [a, m] = today().split('-').map(Number); FIN_ANO = a; FIN_MES = m - 1; FIN_REF = today().slice(0, 7); FIN_CAT = ''; }
-/* pelo texto da data: new Date('2026-12-01') é meia-noite em Londres, ainda 30 de novembro aqui */
-function finOfMonth(){ const m = finMesTela(); return S.finances.filter(f => (f.date || '').slice(0, 7) === m); }
-/* as fixas pagas no mês. Um lançamento paga uma fixa só: primeiro as de mesmo nome, depois as que têm o nome inteiro no lançamento
-   com valor parecido, depois as que têm parte do nome e quase o mesmo valor ("Conta de luz" não paga "Conta de água") */
-function finPagas(fixas, fs){
-  const vazias = new Set(['de', 'do', 'da', 'dos', 'das', 'o', 'a', 'os', 'as', 'e', 'no', 'na', 'em', 'com', 'para', 'por', 'conta', 'pagamento', 'pgto', 'mensalidade', 'fatura', 'assinatura', 'boleto', 'plano', 'debito', 'pix']);
-  const pal = x => { const t = [...new Set(semAcento(x || '').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1))], u = t.filter(w => !vazias.has(w)); return u.length ? u : t; };
-  const livres = fs.filter(f => f.type === 'despesa').map(f => ({f, w:pal(f.title)})), ids = new Set(), pares = [];
-  fixas.forEach(fx => {
-    const a = pal(fx.name);
-    if(!a.length) return;
-    livres.forEach(x => {
-      const comuns = a.filter(w => x.w.includes(w)).length;
-      if(!comuns) return;
-      const r = fx.amount > 0 ? x.f.amount / fx.amount : 1, dif = Math.abs(r - 1);
-      const nota = comuns === a.length && comuns === x.w.length ? 3 : comuns === a.length && r >= 1 / 3 && r <= 3 ? 2 : dif <= .1 ? 1 : 0;
-      if(nota) pares.push({fx, x, nota, dif});
-    });
-  });
-  pares.sort((p, q) => q.nota - p.nota || p.dif - q.dif).forEach(p => { if(p.x.usado || ids.has(p.fx.id)) return; p.x.usado = true; ids.add(p.fx.id); });
-  return ids;
+/* data do lançamento em AAAA-MM-DD, venha como vier ("2026/12/20", 20261220, "20/12/2026"), sempre pelo texto: new Date('2026-12-01') é
+   meia-noite em Londres, ainda 30 de novembro aqui */
+function finData(v){
+  const t = String(v == null ? '' : v).trim();
+  let m = /^(\d{4})[-\/.]?(\d{2})[-\/.]?(\d{2})/.exec(t);
+  if(m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/.exec(t);
+  return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
 }
-const finV = (v, sinal) => (sinal || '') + 'R$ ' + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+/* valor colado: 1500.5, "1500.50", "1.500,50" ou "R$ 1.500" */
+function finValor(v){
+  if(typeof v === 'number') return Math.abs(v) || 0;
+  const t = String(v || '').replace(/[^\d.,]/g, ''), br = /,\d{1,2}$/.test(t) || /^\d{1,3}(\.\d{3})+$/.test(t);
+  return parseFloat(br ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '')) || 0;
+}
+const finNumero = f => typeof f.amount === 'number' ? f.amount || 0 : finValor(f.amount);
+function finOfMonth(){ const m = finMesTela(); return S.finances.filter(f => finData(f.date).slice(0, 7) === m); }
+/* virou o dia com Finanças aberta: a tela acompanha */
+let FIN_DIA = '';
+function finDiaSync(){
+  if(VIEW !== 'financas' || !FIN_DIA || FIN_DIA === today() || POP || $('#mback').classList.contains('on')) return;
+  renderFinancas();
+}
+/* quanto falta de cada fixa no mês (0 = paga; sem nada lançado, ela não entra aqui). Vale o lançamento com o mesmo nome ("Conta de luz" é o
+   mesmo que "Luz") ou com nome e valor parecidos ("Fatura Nubank", "Aluguel dezembro"). Com o mesmo nome e bem menos dinheiro, foi só uma
+   parte ("Mercado" 80 de 900). Cada lançamento vale para uma fixa só, a não ser que traga o nome de várias e o valor da soma ("Aluguel e
+   condomínio"). FIN_GER: palavras que não dizem de que conta se trata. FIN_COM: as que aparecem em contas diferentes. */
+const FIN_LIG = new Set('de do da dos das os as no na em com para por br'.split(' '));
+const FIN_GER = new Set(('conta pagamento pagto pgto mensalidade fatura assinatura boleto plano debito deb aut autom automatico pix ted doc cartao parcela prestacao financiamento mes mensal ref ' +
+  'janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro jan fev mar abr mai jun jul ago set out nov dez').split(' '));
+const FIN_COM = new Set('aluguel seguro carro moto casa apartamento apto escola colegio curso aula consulta saude academia celular mercado taxa imposto'.split(' '));
+function finFalta(fixas, fs){
+  const pal = x => { const t = [...new Set(semAcento(x || '').split(/[^a-z0-9]+/).filter(w => w.length > 1 && !/^\d+$/.test(w) && !FIN_LIG.has(w)))], e = t.filter(w => !FIN_GER.has(w)); return {t, e}; };
+  /* 3: mesmo nome; 2: um nome está inteiro no outro; 1: só parte em comum. A conta costuma subir, por isso o limite de cima é mais largo */
+  const nota = (a, w, r) => {
+    const esp = a.e.length && w.e.length, A = esp ? a.e : a.t, W = esp ? w.e : w.t, c = A.filter(k => W.includes(k));
+    if(!c.length) return 0;
+    if((c.length === A.length && c.length === W.length) || (!a.e.length && !w.e.length)) return 3;
+    const forte = c.some(k => !FIN_COM.has(k)), entre = (de, ate) => r >= de && r <= ate;
+    if(c.length === W.length) return entre(forte ? .4 : .87, forte ? 3 : 1.25) ? 2 : 0;
+    if(c.length === A.length) return entre(forte ? .7 : .87, forte ? 3 : 1.25) ? 2 : 0;
+    return forte && entre(.7, 1.5) ? 1 : 0;
+  };
+  const fxs = fixas.map(f => ({id:f.id, w:pal(f.name), v:finNumero(f), iguais:[]})).filter(x => x.w.t.length);
+  const ls = fs.filter(f => f.type === 'despesa' && finNumero(f) > 0).map(f => ({w:pal(f.title), v:finNumero(f)})), falta = new Map(), pares = [];
+  ls.forEach(l => {
+    const js = fxs.filter(x => x.w.e.length && x.w.e.every(k => l.w.e.includes(k))), t = js.reduce((a, x) => a + x.v, 0);
+    if(js.length > 1 && t > 0 && Math.abs(l.v / t - 1) <= .25 && js.every(x => x.w.e.some(k => js.every(y => y === x || !y.w.e.includes(k))))){ js.forEach(x => falta.set(x.id, 0)); return; }
+    fxs.forEach(x => { const r = x.v > 0 ? l.v / x.v : 1, n = nota(x.w, l.w, r); if(n) pares.push({x, l, n, dif:Math.abs(r - 1)}); });
+  });
+  pares.sort((p, q) => q.n - p.n || p.dif - q.dif).forEach(({x, l, n}) => {
+    if(l.usado || (falta.has(x.id) && !(n === 3 && x.iguais.length))) return;
+    l.usado = true;
+    if(n === 3) x.iguais.push(l.v);
+    const t = x.iguais.reduce((a, v) => a + v, 0), m = Math.max(0, ...x.iguais);
+    falta.set(x.id, n < 3 || (x.iguais.length > 1 ? m >= x.v * .7 : m >= x.v * .4) || t >= x.v ? 0 : Math.round((x.v - t) * 100) / 100);
+  });
+  return falta;
+}
+const finV = (v, sinal) => (sinal || '') + 'R$\u00a0' + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
 function finOpcoesHTML(){
   const n = finOfMonth().length;
   return '<button class="tk-mi" role="menuitem" data-action="nova-transacao">' + licn('plus') + '<span class="l">Novo lançamento</span></button>' +
@@ -6877,63 +6978,63 @@ function finOpcoesHTML(){
 /* Finanças: quanto dá para gastar, a conta que leva até lá, as categorias e os lançamentos. Vermelho só quando falta dinheiro. */
 function renderFinancas(){
   const hj = today().slice(0, 7);
+  FIN_DIA = today();
   /* o app ficou aberto na virada: quem estava no mês de hoje vai para o novo */
   if(FIN_REF !== hj){ if(finMesTela() === FIN_REF) finMesHoje(); FIN_REF = hj; }
   const mes = finMesTela(), passou = mes < hj, futuro = mes > hj, nomeMes = MESES_LONGOS[FIN_MES], outroAno = String(FIN_ANO) !== hj.slice(0, 4);
-  $('#finMes').innerHTML = '<button class="icon-btn" data-action="fin-prev" aria-label="Mês anterior" title="Mês anterior">' + licn('chevron-left') + '</button>' +
-    '<span aria-live="polite">' + (outroAno ? cap1(MES[FIN_MES]) + ' ' + FIN_ANO : cap1(nomeMes)) + '</span>' +
-    '<button class="icon-btn" data-action="fin-next" aria-label="Próximo mês" title="Próximo mês">' + licn('chevron-right') + '</button>';
-  const rot = $('#finMes span');
+  const rot = $('#finMes span'), [ant, prox] = document.querySelectorAll('#finMes button');
+  if(!ant.innerHTML){ ant.innerHTML = licn('chevron-left'); prox.innerHTML = licn('chevron-right'); }
+  rot.textContent = outroAno ? cap1(MES[FIN_MES]) + ' ' + FIN_ANO : cap1(nomeMes);
   if(!outroAno && rot.scrollWidth > rot.clientWidth + 1) rot.textContent = cap1(MES[FIN_MES]);
 
-  const fs = finOfMonth(), soma = xs => xs.reduce((a, f) => a + (+f.amount || 0), 0), desps = fs.filter(f => f.type === 'despesa');
+  const fs = finOfMonth(), soma = xs => xs.reduce((a, f) => a + finNumero(f), 0), desps = fs.filter(f => f.type === 'despesa');
   const rec = soma(fs.filter(f => f.type === 'receita')), desp = soma(desps), parc = desps.filter(f => /^\d+\/\d+$/.test(f.installment || ''));
-  const fixas = passou ? [] : (S.fixedExpenses || []).slice().sort((a, b) => b.amount - a.amount), pagas = finPagas(fixas, fs);
-  const pend = fixas.filter(f => !pagas.has(f.id)), vFix = soma(pend), poup = passou ? 0 : rec * .1;
+  const fixas = passou ? [] : (S.fixedExpenses || []).slice().sort((a, b) => finNumero(b) - finNumero(a)), falta1 = finFalta(fixas, fs), resta = f => falta1.has(f.id) ? falta1.get(f.id) : finNumero(f), paga = f => falta1.get(f.id) === 0;
+  const pend = fixas.filter(f => !paga(f)), vFix = pend.reduce((a, f) => a + resta(f), 0), poup = passou ? 0 : Math.round(rec * 10) / 100;
   const total = Math.round((rec - desp - poup - vFix) * 100) / 100, falta = total < 0;
 
   /* o número do topo. Sem receita lançada ainda, "disponível" seria só uma conta negativa: mostra quanto já está comprometido */
   let h = '';
   if(fs.length || fixas.length){
     const semRec = !passou && !rec;
-    const txt = semRec ? 'Ainda sem receita em ' + nomeMes + '. Já saem' : passou ? (falta ? 'Faltou em ' : 'Sobrou em ') + nomeMes :
+    const txt = semRec ? 'Comprometido ' + (futuro ? 'em ' + nomeMes : 'até o fim do mês') : passou ? (falta ? 'Faltou em ' : 'Sobrou em ') + nomeMes :
       futuro ? (falta ? 'Falta em ' : 'Previsto para ') + nomeMes : falta ? 'Falta para fechar o mês' : 'Disponível até o fim do mês';
     h += '<div class="fn-topo"><p>' + txt + '</p><strong' + (falta && !semRec ? ' class="neg"' : '') + '>' + finV(semRec ? desp + vFix : total) + '</strong></div>';
     const lin = (nome, v, sinal, sub, a, ab) => { const t = a ? 'button' : 'div';
       return '<' + t + ' class="fn-l"' + (a ? ' data-action="' + a + '" aria-expanded="' + ab + '"' : '') + '><span class="nm">' + nome + (sub ? ' <small>' + sub + '</small>' : '') + (a ? licn(ab ? 'chevron-down' : 'chevron-right') : '') + '</span>' +
         '<span class="vl">' + finV(v, v ? sinal : '') + '</span></' + t + '>'; };
-    h += '<div class="fn-conta">' + lin('Receitas', rec, '') +
+    h += '<div class="fn-conta">' + lin('Receitas', rec, '', semRec ? 'nenhuma ainda' : '') +
       lin('Despesas', desp, '\u2212', parc.length ? parc.length + (parc.length > 1 ? ' parcelas, ' : ' parcela, ') + finV(soma(parc)) : '') +
       (poup ? lin('Poupança', poup, '\u2212', '10% das receitas') : '');
     if(fixas.length){
       h += lin('Fixas a pagar', vFix, '\u2212', pend.length ? pend.length + ' de ' + fixas.length : 'todas pagas', 'toggle-fixas-detalhe', FIN_FIXAS_OPEN);
-      if(FIN_FIXAS_OPEN) h += '<div class="fn-sub">' + pend.concat(fixas.filter(f => pagas.has(f.id))).map(f => '<button class="' + (pagas.has(f.id) ? 'pg' : '') + '" data-action="edit-fixa" data-id="' + f.id + '">' +
-        '<span>' + esc(f.name) + (pagas.has(f.id) ? ' <small>paga</small>' : '') + '</span><span class="vl">' + finV(f.amount) + '</span></button>').join('') +
+      if(FIN_FIXAS_OPEN) h += '<div class="fn-sub">' + pend.concat(fixas.filter(paga)).map(f => '<button class="' + (paga(f) ? 'pg' : '') + '" data-action="edit-fixa" data-id="' + f.id + '">' +
+        '<span>' + esc(f.name) + (paga(f) ? ' <small>paga</small>' : falta1.has(f.id) ? ' <small>já foram ' + finV(finNumero(f) - resta(f)) + '</small>' : '') + '</span><span class="vl">' + finV(paga(f) ? finNumero(f) : resta(f)) + '</span></button>').join('') +
         '<button class="fn-mais" data-action="nova-fixa">Adicionar fixa</button></div>';
     }
     h += '</div>';
   }
 
   /* por categoria: as três maiores; tocar filtra os lançamentos */
-  const cat = {};
-  desps.forEach(f => { const c = f.category || 'outro'; cat[c] = (cat[c] || 0) + (+f.amount || 0); });
+  const cat = {}, nomeCat = {}, chave = f => semAcento(String(f.category || 'outro')).trim() || 'outro';
+  desps.forEach(f => { const c = chave(f); cat[c] = (cat[c] || 0) + finNumero(f); nomeCat[c] = nomeCat[c] || cap1(FIN_CATS.find(k => semAcento(k) === c) || String(f.category || 'outro').trim()); });
   const ks = Object.keys(cat).sort((a, b) => cat[b] - cat[a]);
   if(FIN_CAT && !(FIN_CAT in cat)) FIN_CAT = '';
   if(ks.length){
     const vis = FIN_BARS_OPEN || ks.length <= 4 ? ks : ks.filter((k, i) => i < 3 || k === FIN_CAT);
     h += '<h2 class="fn-h">Despesas por categoria</h2><div class="fn-cats">' + vis.map(k => '<button class="fn-cat' + (FIN_CAT === k ? ' on' : '') + '" data-action="fin-cat" data-c="' + esc(k) + '" aria-pressed="' + (FIN_CAT === k) + '">' +
-      '<span>' + esc(cap1(k)) + '</span><span class="vl">' + finV(cat[k]) + '</span><i style="width:' + Math.max(2, Math.round(cat[k] / cat[ks[0]] * 100)) + '%"></i></button>').join('') +
+      '<span>' + esc(nomeCat[k]) + '</span><span class="vl">' + finV(cat[k]) + '</span><i style="width:' + Math.max(2, Math.round(cat[k] / cat[ks[0]] * 100)) + '%"></i></button>').join('') +
       (ks.length > 4 ? '<button class="fn-mais" data-action="toggle-fin-bars" aria-expanded="' + FIN_BARS_OPEN + '">' + (FIN_BARS_OPEN ? 'Mostrar menos' : 'Ver todas as ' + ks.length) + '</button>' : '') + '</div>';
   }
 
   /* lançamentos, do mais novo para o mais antigo */
-  const xs = (FIN_CAT ? desps.filter(f => (f.category || 'outro') === FIN_CAT) : fs).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  const xs = (FIN_CAT ? desps.filter(f => chave(f) === FIN_CAT) : fs).slice().sort((a, b) => finData(b.date).localeCompare(finData(a.date)) || (b.createdAt || '').localeCompare(a.createdAt || ''));
   if(!xs.length) h += '<div class="tk-vazio">' + licn('wallet') + '<p>Nada lançado em ' + nomeMes + '.' + (passou ? '' : ' Toque no + e diga, por exemplo, almoço 35 reais.') + '</p></div>';
-  else h += '<h2 class="fn-h">' + (FIN_CAT ? 'Lançamentos: ' + esc(FIN_CAT) : 'Lançamentos') + (FIN_CAT ? '<button class="fn-mais" data-action="fin-cat" data-c="' + esc(FIN_CAT) + '">Ver todos</button>' : '') + '</h2><div class="fn-lista">' + xs.map(f => {
+  else h += '<h2 class="fn-h">' + (FIN_CAT ? 'Lançamentos: ' + esc(nomeCat[FIN_CAT].toLowerCase()) : 'Lançamentos') + (FIN_CAT ? '<button class="fn-mais" data-action="fin-cat" data-c="' + esc(FIN_CAT) + '">Ver todos</button>' : '') + '</h2><div class="fn-lista">' + xs.map(f => {
     const pc = /^(\d+)\/(\d+)$/.exec(f.installment || ''), ent = f.type === 'receita';
     const sub = [f.category ? esc(cap1(f.category)) : '', pc ? (+pc[1] === +pc[2] ? 'última parcela' : 'parcela ' + +pc[1] + ' de ' + +pc[2]) : esc(f.installment || '')].filter(Boolean).join(', ');
     return '<button class="fn-i" data-action="edit-fin" data-id="' + f.id + '"><span class="nm">' + esc(f.title) + (sub ? '<small>' + sub + '</small>' : '') + '</span>' +
-      '<span class="vl' + (ent ? ' in' : '') + '">' + finV(f.amount, ent ? '+' : '') + '<small>' + (f.date ? tkDataTxt(f.date.slice(0, 10)) : '') + '</small></span></button>';
+      '<span class="vl' + (ent ? ' in' : '') + '">' + finV(finNumero(f), ent ? '+' : '') + '<small>' + tkDataTxt(finData(f.date)) + '</small></span></button>';
   }).join('') + '</div>';
   $('#finCorpo').innerHTML = h;
   /* valor grande ou letra aumentada: o número encolhe até caber inteiro */
@@ -6956,7 +7057,7 @@ function renderFinModal(){
     '</div></div>' +
     '<div class="frow">' +
       '<div class="field"><label>Valor (R$)</label><input class="inp mono money" id="f_famt" type="text" inputmode="numeric" autocomplete="off" value="' + (d.amount ? moneyFmt(d.amount) : '') + '" placeholder="R$ 0,00" style="width:100%"></div>' +
-      '<div class="field"><label>Data</label><input class="inp" type="date" id="f_fdate" value="' + esc(d.date || today()) + '" style="width:100%"></div>' +
+      '<div class="field"><label>Data</label><input class="inp" type="date" id="f_fdate" value="' + esc(finData(d.date) || today()) + '" style="width:100%"></div>' +
       '<div class="field"><label>Parcela</label><input class="inp mono" id="f_finst" value="' + esc(d.installment || '') + '" placeholder="3/12" style="width:100%"></div>' +
     '</div>' +
     '<div class="field"><label>Categoria</label><input class="inp" id="f_fcat" value="' + esc(d.category || '') + '" list="fincatlist" placeholder="alimentação, transporte…"></div>' +
@@ -6993,7 +7094,7 @@ function openFixa(id){
       '<div class="field"><label>Valor mensal (R$)</label><input class="inp mono money" id="f_fxamt" type="text" inputmode="numeric" autocomplete="off" value="' + (d.amount ? moneyFmt(d.amount) : '') + '" placeholder="R$ 0,00" style="width:100%"></div>' +
       '<div class="field"><label>Categoria</label><input class="inp" id="f_fxcat" value="' + esc(d.category || '') + '" list="fincatlist" style="width:100%"></div>' +
     '</div>' +
-    '<p class="vsub" style="margin:8px 0 0; font-size:11.5px">Ela conta como paga quando um lançamento do mês tem o nome dela. Use o nome que aparece no extrato.</p>';
+    '<p class="vsub" style="margin:8px 0 0; font-size:11.5px">Ela conta como paga quando um lançamento do mês tem o nome dela, ou nome e valor parecidos. Se foi só uma parte, conta o que falta. Use o nome que aparece no extrato.</p>';
   const foot = (M.id ? '<button class="btn btn-danger" data-action="excluir-fixa">Excluir</button>' : '') +
     '<div class="grow"></div><button class="btn btn-ghost" data-action="fechar-modal">Cancelar</button>' +
     '<button class="btn btn-primary" data-action="salvar-fixa">Salvar</button>';
@@ -9083,7 +9184,7 @@ function doPaste(){
     if(!x || !x.name || !x.amount) return;
     if(!S.fixedExpenses) S.fixedExpenses = [];
     if(S.fixedExpenses.some(f => f.name.toLowerCase() === String(x.name).toLowerCase())){ pulados++; return; }
-    S.fixedExpenses.push({id:uid(), name:String(x.name).trim(), amount:Math.abs(parseFloat(x.amount) || 0), category:String(x.category || '').trim()});
+    S.fixedExpenses.push({id:uid(), name:String(x.name).trim(), amount:finValor(x.amount), category:String(x.category || '').trim()});
     nfin++;
   });
   (Array.isArray(o.studyPlan) ? o.studyPlan : []).forEach(x => {
@@ -9097,11 +9198,12 @@ function doPaste(){
   });
   if(nsp && !S.meta.studyPlanStart) S.meta.studyPlanStart = today();
     (Array.isArray(o.finances) ? o.finances : []).forEach(x => {
-    if(!x || !x.title || !x.amount) return;
+    const val = x && x.title ? finValor(x.amount) : 0;
+    if(!val) return;
     const tp = (x.type === 'receita' || x.type === 'income') ? 'receita' : 'despesa';
     S.finances.push({id:uid(), title:String(x.title).trim(), type:tp,
-      amount:Math.abs(parseFloat(x.amount) || 0),
-      category:String(x.category || '').trim(), date:x.date || today(),
+      amount:val,
+      category:String(x.category || '').trim(), date:finData(x.date) || today(),
       installment:String(x.installment || '').trim(),
       notes:String(x.notes || ''), createdAt:new Date().toISOString()});
     nfin++;
@@ -9728,7 +9830,8 @@ document.addEventListener('click', e => {
     else agCapAbrir();
     return;
   }
-  if(a === 'nuvem-reabrir'){ location.reload(); return; }
+  /* sem os módulos da nuvem, só reabrindo o app; o que estava sendo digitado volta */
+  if(a === 'nuvem-reabrir'){ if(window.__tentar && window.__tentar()){ toast('Tentando de novo…'); return; } agRascunho(true); location.reload(); return; }
   if(a === 'nuvem-entrar'){ if(window.__entrar) window.__entrar(); else setView('dados'); return; }
   if(a === 'nuvem-dispensar'){ try{ localStorage.setItem('central.semNuvem', '1'); }catch(err){} renderAgora(); return; }
   if(a === 'ag-cap-abrir'){ agCapAbrir(); return; }
@@ -10624,7 +10727,7 @@ document.addEventListener('click', e => {
   if(a === 'fin-prev'){ FIN_MES--; if(FIN_MES < 0){ FIN_MES = 11; FIN_ANO--; } FIN_CAT = ''; renderFinancas(); return; }
   if(a === 'fin-next'){
     /* para a frente, até o último mês que tem lançamento */
-    const fim = S.finances.reduce((m, f) => (f.date || '') > m ? f.date : m, today()).slice(0, 7);
+    const fim = S.finances.reduce((m, f) => finData(f.date) > m ? finData(f.date) : m, today()).slice(0, 7);
     if(finMesTela() >= fim){ toast('Nenhum lançamento depois de ' + MESES_LONGOS[FIN_MES] + '.'); return; }
     FIN_MES++; if(FIN_MES > 11){ FIN_MES = 0; FIN_ANO++; } FIN_CAT = ''; renderFinancas(); return;
   }
@@ -10953,11 +11056,11 @@ document.addEventListener('click', e => {
   if(!/^(excluir-|del-int$|del-fup$|limpar-fin-mes$|dedup-fin$)/.test(a)) return;
   const antes = JSON.stringify(S);
   setTimeout(() => {
-    if(JSON.stringify(S) === antes) return;
+    const depois = JSON.stringify(S);
+    if(depois === antes) return;
     if(a === 'limpar-fin-mes' || a === 'dedup-fin') pontoRestauracao(a === 'limpar-fin-mes' ? 'limpar o mês' : 'remover duplicados', JSON.parse(antes));
     toast(a === 'limpar-fin-mes' ? 'Mês limpo.' : 'Excluído.', 'Desfazer', () => {
-      const o = JSON.parse(antes);
-      S = o; save(); applyTheme(); render(); sfx('undo'); toast('Desfeito.');
+      S = juntarEstados(JSON.parse(depois), JSON.parse(antes), JSON.parse(JSON.stringify(S)), true); save(); applyTheme(); render(); sfx('undo'); toast('Desfeito.');
     });
   }, 0);
 }, true);
@@ -11467,6 +11570,12 @@ function exportarNoApp(json, nome){
 /* ===================== Início ===================== */
 window.__central = {
   get: () => S,
+  /* anota de qual versão da nuvem saiu o que está neste aparelho */
+  marcar: v => {
+    window.__base = S.meta.base = v;
+    /* com duas abas abertas, o que está guardado pode ser da outra, e mais novo */
+    try{ if((localStorage.getItem(LS_KEY) || '').includes(verEstado(S))) localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
+  },
   set: o => {
     if(contaItens(o) < contaItens(S)) pontoRestauracao('sincronização');
     const b = blank();
@@ -11535,11 +11644,14 @@ document.addEventListener('change', e => {
   }
 });
 setView('hoje');
+agRascunho();
 nativeInit();
 </script>
 
 <script type="module">
-/* Sincronização com Firebase. Se a config não estiver preenchida, o app segue 100% local. */
+/* Sincronização com Firebase. Se a config não estiver preenchida, o app segue 100% local.
+   A nuvem guarda um documento com tudo. Cada envio é uma transação: lê a nuvem, compara com a última versão que este aparelho viu e só
+   então escreve. Se outro aparelho salvou no meio, as duas versões são juntadas (decidirNuvem). */
 try{
   const cfg = window.FIREBASE_CONFIG || {};
   const setSt = t => { const el = document.getElementById('syncStatus'); if(el) el.textContent = t; };
@@ -11550,33 +11662,115 @@ try{
     const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
     const { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged, signOut } =
       await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-    const fsm = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
-    const { doc, getDoc, setDoc, onSnapshot } = fsm;
+    const { getFirestore, doc, onSnapshot, runTransaction } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
 
     const app = initializeApp(cfg);
-    const auth = getAuth(app);
-    let db;
-    try{ db = fsm.initializeFirestore(app, { localCache: fsm.persistentLocalCache() }); }
-    catch(e){ db = fsm.getFirestore(app); }
+    const auth = getAuth(app), db = getFirestore(app);
+    const C = window.__central, BASE = 'central.base';
+    /* base: a última versão em que o aparelho e a nuvem estavam iguais. vez (o login) e rodada (o envio) calam as respostas atrasadas */
+    let ref = null, uid = '', base = null, entrou = false, vez = 0, rodada = 0, ocupado = false, denovo = false, escrita = '', recusou = false;
+    let parar = null, timer = null, repete = null, espera = 0, vigia = null, applying = false;
 
-    let ref = null, timer = null, applying = false, lastPush = 0, envio = 0, vigia = null;
-    const enviar = () => {
-      if(!ref) return;
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
-        /* com internet, um minuto sem resposta da nuvem já é falha */
-        const n = ++envio;
-        clearTimeout(vigia);
-        vigia = setTimeout(() => { if(navigator.onLine !== false) nuvem('erro'); }, 60000);
-        try{
-          lastPush = Date.now();
-          await setDoc(ref, window.__central.get());
-          setSt('Sincronizado · ' + new Date().toTimeString().slice(0,5));
-          if(n === envio){ clearTimeout(vigia); nuvem(''); }
-        }catch(e){ setSt('Erro ao enviar: ' + (e.code || e.message)); clearTimeout(vigia); nuvem('erro'); }
-      }, 900);
+    /* a base só serve se foi mesmo dela que saiu o que está neste aparelho (com duas abas abertas, pode não ser) */
+    const lerBase = () => {
+      try{ const o = JSON.parse(localStorage.getItem(BASE)), v = o && o.uid === uid ? verEstado(o.d) : ''; return v && (v === C.get().meta.base || v === verEstado(C.get())) ? o.d : null; }
+      catch(e){ return null; }
     };
-    window.__push = () => { if(!applying) enviar(); };
+    const guardarBase = d => {
+      const t = JSON.stringify({uid, d});
+      base = JSON.parse(t).d;
+      try{ localStorage.setItem(BASE, t); }catch(e){ try{ localStorage.removeItem(BASE); }catch(_){} }
+      C.marcar(verEstado(base));
+    };
+    const copia = () => { const o = JSON.parse(JSON.stringify(C.get())); delete o.meta.base; return o; };
+    const aplicar = d => { applying = true; try{ C.set(JSON.parse(JSON.stringify(d))); }finally{ applying = false; } };
+    /* o que o Dados mostra quando a nuvem falha */
+    const MOTIVO = {'permission-denied':'a nuvem recusou o acesso', unauthenticated:'o login venceu, saia e entre de novo', 'resource-exhausted':'o limite de uso da nuvem acabou por hoje', 'invalid-argument':'a nuvem não aceitou os dados (o limite é 1 MB)'};
+    const erroSt = e => { const cod = String((e && (e.code || e.message)) || e); setSt('Erro: ' + (MOTIVO[cod] || 'a nuvem não respondeu') + ' (' + cod + ')'); return cod; };
+    /* o aparelho tem algum item que a nuvem não tem */
+    const sobra = (l, r) => Object.keys(l).some(k => { if(!Array.isArray(l[k])) return false; const ids = new Set((r[k] || []).map(x => x && x.id)); return l[k].some(x => x && x.id && !ids.has(x.id)); });
+    const falta = () => !base || verEstado(C.get()) !== verEstado(base);
+
+    /* com internet e o app na tela, um minuto sem conseguir já é falha. Em segundo plano ou sem internet, a contagem recomeça */
+    const vigiar = () => {
+      clearTimeout(vigia);
+      const ini = Date.now();
+      vigia = setTimeout(() => {
+        if(document.hidden || navigator.onLine === false || Date.now() - ini > 70000){ vigiar(); return; }
+        vigia = null; nuvem('erro');
+        if(ocupado){ rodada++; ocupado = false; outra(); }   // a nuvem não respondeu: larga esse envio e tenta outro
+      }, 60000);
+    };
+    /* tenta de novo sozinho, cada vez mais espaçado */
+    const outra = () => { espera = Math.min((espera || 10000) * 2, 300000); clearTimeout(repete); repete = setTimeout(sincronizar, denovo ? 1000 : espera); };
+    const parou = () => { clearTimeout(vigia); vigia = null; clearTimeout(repete); espera = 0; };
+
+    const sincronizar = async () => {
+      if(!ref || recusou) return;
+      if(ocupado){ denovo = true; return; }
+      clearTimeout(timer); clearTimeout(repete);
+      if(navigator.onLine === false){ setSt('Sem internet. As mudanças sobem quando a conexão voltar.'); return; }
+      ocupado = true; denovo = false;
+      if(!vigia) vigiar();
+      const minha = ++rodada, b = base, novo = entrou, aqui = copia();
+      const ler = subir => runTransaction(db, async tx => {
+        if(minha !== rodada) throw new Error('cancelado');
+        const sn = await tx.get(ref), x = subir ? {a:'subir', d:aqui} : decidirNuvem(b, aqui, sn.exists() ? sn.data() : null, novo);
+        if(x.a === 'subir' || x.a === 'juntar'){ escrita = verEstado(x.d); tx.set(ref, x.d); }
+        return x;
+      });
+      let x;
+      try{
+        x = await ler(false);
+        if(minha === rodada && x.a === 'vazia'){
+          if(!confirm('A nuvem está vazia, mas este aparelho tem ' + x.n + ' itens. Enviar para a nuvem?')){ recusou = true; ocupado = false; parou(); setSt('Nada foi enviado: a nuvem está vazia.'); nuvem('erro'); return; }
+          x = await ler(true);
+        }
+      }catch(e){
+        if(minha !== rodada) return;
+        ocupado = false;
+        const cod = erroSt(e);
+        /* falha de rede tenta de novo sozinha, e o aviso só vem pela contagem de um minuto. As outras não se resolvem esperando */
+        if(/unavailable|deadline|aborted|cancelled|internal|network|failed-precondition/.test(cod)) outra();
+        else{ parou(); nuvem('erro'); }
+        return;
+      }
+      if(minha !== rodada) return;
+      ocupado = false; entrou = false;
+      /* o que foi anotado enquanto a nuvem respondia entra junto e sobe em seguida */
+      const mexeu = verEstado(C.get()) !== verEstado(aqui);
+      if(x.a === 'puxar' || x.a === 'juntar'){
+        const junta = novo && x.a === 'juntar';
+        if(junta || (!b && sobra(aqui, x.d))) pontoRestauracao('sincronizar com a nuvem');
+        let d = x.d;
+        if(mexeu){ d = juntarEstados(aqui, copia(), x.d, true); d.meta = Object.assign({}, d.meta, {updatedAt:new Date().toISOString()}); }
+        aplicar(d);
+        if(junta) toast('Juntei o que estava neste aparelho com o que estava na nuvem.');
+      }
+      guardarBase(x.d);
+      parou(); nuvem(''); setSt('Sincronizado · ' + new Date().toTimeString().slice(0, 5));
+      ouvir();
+      if(denovo || mexeu) sincronizar();
+    };
+    /* outro aparelho salvou: vai buscar */
+    const ouvir = () => {
+      if(parar || !ref) return;
+      const minha = vez;
+      parar = onSnapshot(ref, sn => {
+        if(minha !== vez || sn.metadata.fromCache || sn.metadata.hasPendingWrites || !sn.exists()) return;
+        const v = verEstado(sn.data());
+        if(v !== verEstado(base) && v !== escrita) sincronizar();
+      }, e => { if(minha !== vez) return; parar = null; erroSt(e); nuvem('erro'); });
+    };
+    const zerar = () => {
+      vez++; rodada++; ocupado = denovo = recusou = false; escrita = '';
+      clearTimeout(timer); parou();
+      if(parar){ parar(); parar = null; }
+    };
+    window.__push = () => { if(applying || !ref) return; clearTimeout(timer); timer = setTimeout(sincronizar, 900); };
+    window.__tentar = () => { if(!ref) return false; zerar(); nuvem(''); setSt('Conectando…'); sincronizar(); return true; };
+    window.addEventListener('online', () => { if(vigia) vigiar(); if(ref && (falta() || !parar)) sincronizar(); });
+    document.addEventListener('visibilitychange', () => { if(!document.hidden && ref && (falta() || !parar)) sincronizar(); });
 
     /* app Android: o login feito no Chrome volta como código com os tokens do Google */
     window.__loginCodigo = async code => {
@@ -11612,8 +11806,8 @@ try{
       }
     };
     window.__entrar = doLogin;
-    /* sair por escolha não vira aviso no Agora */
-    const doLogout = () => { try{ localStorage.setItem('central.semNuvem', '1'); }catch(e){} return signOut(auth); };
+    /* sair por escolha não vira aviso no Agora; o ouvinte para antes, porque sem login ele perde a permissão */
+    const doLogout = () => { try{ localStorage.setItem('central.semNuvem', '1'); }catch(e){} zerar(); ref = null; return signOut(auth); };
 
     const bLogin = document.getElementById('syncLogin');
     const bLogout = document.getElementById('syncLogout');
@@ -11622,11 +11816,12 @@ try{
     if(bLogout) bLogout.onclick = doLogout;
     if(bSide) bSide.onclick = () => auth.currentUser ? doLogout() : doLogin();
 
-    onAuthStateChanged(auth, async user => {
+    onAuthStateChanged(auth, user => {
+      zerar();
       document.documentElement.classList.toggle('logged', !!user);
       const inf = document.getElementById('syncInfo');
       if(!user){
-        ref = null;
+        ref = null; uid = ''; base = null; entrou = true;
         if(bLogin) bLogin.style.display = '';
         if(bLogout) bLogout.style.display = 'none';
         if(inf) inf.textContent = '–';
@@ -11642,44 +11837,9 @@ try{
       try{ localStorage.removeItem('central.semNuvem'); }catch(e){}
       nuvem('');
       setSt('Conectando…');
-      ref = doc(db, 'users', user.uid, 'data', 'state');
-      try{
-        const snap = await getDoc(ref);
-        const local = window.__central.get();
-        const localCount = (local.tasks||[]).length + (local.reminders||[]).length + (local.finances||[]).length + (local.habits||[]).length + (local.people||[]).length;
-        if(!snap.exists()){
-          await setDoc(ref, local);
-          setSt('Nuvem criada com os dados deste aparelho');
-        }else{
-          const remote = snap.data();
-          const remoteCount = (remote.tasks||[]).length + (remote.reminders||[]).length + (remote.finances||[]).length + (remote.habits||[]).length + (remote.people||[]).length;
-          const lu = (local.meta && local.meta.updatedAt) || '';
-          const ru = (remote.meta && remote.meta.updatedAt) || '';
-          if(remoteCount > 5 && localCount === 0){
-            /* aparelho novo: puxar da nuvem sem perguntar */
-            applying = true; window.__central.set(remote); applying = false; setSt('Dados carregados da nuvem (' + remoteCount + ' itens)');
-          }else if(localCount > 5 && remoteCount === 0){
-            if(confirm('A nuvem est\u00e1 vazia mas este aparelho tem ' + localCount + ' itens. Enviar para a nuvem?')){
-              await setDoc(ref, local); setSt('Nuvem atualizada');
-            }else setSt('Sync cancelado');
-          }else if(ru > lu){ applying = true; window.__central.set(remote); applying = false; setSt('Dados da nuvem carregados'); }
-          else if(lu > ru){ await setDoc(ref, local); setSt('Nuvem atualizada'); }
-          else setSt('Sincronizado');
-        }
-        onSnapshot(ref, sn => {
-          if(sn.metadata.hasPendingWrites || !sn.exists()) return;
-          if(Date.now() - lastPush < 3000) return;
-          const r = sn.data();
-          const cur = window.__central.get();
-          const curC = (cur.tasks||[]).length + (cur.reminders||[]).length + (cur.finances||[]).length;
-          const rC = (r.tasks||[]).length + (r.reminders||[]).length + (r.finances||[]).length;
-          if(r.meta && cur.meta && r.meta.updatedAt > cur.meta.updatedAt){
-            if(curC > 5 && rC === 0){ setSt('Sync bloqueado: dados remotos vazios'); return; }
-            applying = true; window.__central.set(r); applying = false;
-            setSt('Atualizado \u00b7 ' + new Date().toTimeString().slice(0,5));
-          }
-        }, e => { setSt('Erro: ' + (e.code || e.message)); nuvem('erro'); });
-      }catch(e){ setSt('Erro: ' + (e.code || e.message)); nuvem('erro'); }
+      uid = user.uid; ref = doc(db, 'users', uid, 'data', 'state'); base = lerBase();
+      if(!base && C.get().meta.base) entrou = true;
+      sincronizar();
     });
   }
 }catch(err){
