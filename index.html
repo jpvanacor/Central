@@ -17,8 +17,8 @@
   --bg:#F5F6F3; --surface:#FFFFFF; --surface2:#EEF0EB;
   --ink:#151A20; --muted:#5D6773; --line:#E1E4DE; --line2:#D2D6CF;
   --accent:#0F62B4; --accent-soft:#E3EEF9; --on-accent:#FFFFFF;
-  --good:#1F8A4C; --good-soft:#E4F2E9;
-  --warn:#B4700F; --danger:#C23A3A; --danger-soft:#F8E9E9;
+  --good:#1A7D44; --good-soft:#E4F2E9;
+  --warn:#9A5F0C; --danger:#C23A3A; --danger-soft:#F8E9E9;
   --shadow:0 1px 2px rgba(21,26,32,.05), 0 6px 20px rgba(21,26,32,.06);
   --r:12px; --mono:'IBM Plex Mono',ui-monospace,monospace;
 }
@@ -421,12 +421,7 @@ pre.fmt{
 
 /* ===== Finanças ===== */
 .fin-in{color:var(--good); font-weight:600}
-.fin-month-nav{display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:20px; padding:12px 0; border:1px solid var(--line); border-radius:var(--r); background:var(--surface)}
-.fin-month-nav .btn{font-size:20px; padding:8px 16px; min-width:48px; min-height:44px; display:flex; align-items:center; justify-content:center}
-.fin-month-label{font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:700; text-transform:capitalize; min-width:180px; text-align:center; letter-spacing:.04em}
 .fin-out{color:var(--danger); font-weight:600}
-.fin-bal{font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:700; font-variant-numeric:tabular-nums}
-.fin-row .amt{font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:600; flex:none}
 
 /* ===== Estudos ===== */
 .sj-row{display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer}
@@ -598,13 +593,43 @@ pre.fmt{
 
 /* pomodoro */
 
-/* finanças: resumo em um cartão */
-#finResumo:has(.fin-sum){display:block}
-.fin-sum{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); padding:14px 4px; margin:0 0 16px}
-.fin-sum > div{padding:0 14px; min-width:0}
-.fin-sum > div + div{border-left:1px solid var(--line)}
-.fin-sum .k{font-size:12px; color:var(--muted); font-weight:600}
-.fin-sum .v{font-family:var(--mono); font-size:17px; font-weight:600; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums}
+/* finanças: o número, a conta, as categorias e os lançamentos, sem cartões */
+#view-financas{--fn-n:38px; font-variant-numeric:tabular-nums}
+#view-financas .tk-top h1{flex:1 0 auto}
+.fn-mes{display:flex; align-items:center; justify-content:flex-end; min-width:0}
+.fn-mes span{flex:0 1 auto; min-width:0; overflow:hidden; text-align:center; white-space:nowrap; font-size:14.5px; font-weight:650}
+.tk-top .fn-mes .icon-btn{width:40px; color:var(--muted)}
+.fn-novo{display:none}
+.fn-topo{margin:0 0 14px}
+.fn-topo p{margin:0 0 5px; font-size:14px; font-weight:600; color:var(--muted)}
+.fn-topo strong{display:block; overflow:hidden; font-size:var(--fn-n); line-height:1.1; font-weight:800; font-stretch:118%; letter-spacing:-.03em; white-space:nowrap}
+.fn-topo strong.neg{color:var(--danger)}
+.fn-conta{margin:0 0 24px; border-top:1px solid var(--line)}
+.fn-l{display:flex; align-items:center; gap:12px; width:100%; min-height:42px; padding:6px 0; border:0; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; font-size:15px; text-align:left}
+.fn-l .nm{flex:1; min-width:0}
+.fn-l small{margin-left:4px; font-size:12.5px; color:var(--muted)}
+.fn-l svg{width:16px; height:16px; margin-left:4px; vertical-align:-3px; color:var(--muted)}
+#view-financas .vl{flex:none; font-weight:650; text-align:right; white-space:nowrap}
+.fn-sub{padding:2px 0 6px 14px; border-bottom:1px solid var(--line)}
+.fn-sub button:not(.fn-mais){display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:42px; padding:4px 0; border:0; background:none; color:var(--ink); font:inherit; font-size:14.5px; text-align:left}
+.fn-sub .pg, .fn-sub .pg .vl{color:var(--muted); font-weight:500}
+.fn-sub small{margin-left:4px; font-size:12.5px; font-weight:650; color:var(--good)}
+.fn-h{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 4px; font-size:15px; font-weight:750}
+.fn-mais{min-height:42px; padding:0; border:0; background:none; color:var(--accent); font:inherit; font-size:14px; font-weight:650; text-align:left; cursor:pointer}
+.fn-h .fn-mais{min-height:0; padding:4px 0}
+.fn-cats{display:flex; flex-direction:column; align-items:stretch; margin:0 0 20px}
+.fn-cat{position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:4px 0 10px; border:0; background:none; color:var(--ink); font:inherit; font-size:14.5px; text-align:left}
+.fn-cat i{position:absolute; left:0; bottom:5px; height:4px; border-radius:99px; background:var(--ink); opacity:.75}
+.fn-cat.on{color:var(--accent); font-weight:650}
+.fn-cat.on i{background:var(--accent); opacity:1}
+.fn-lista{border-top:1px solid var(--line)}
+.fn-i{display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:8px 0; border:0; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; font-size:15px; text-align:left}
+.fn-i .nm{flex:1; min-width:0; overflow-wrap:anywhere}
+.fn-i small{display:block; margin-top:1px; font-size:12.5px; font-weight:500; color:var(--muted)}
+.fn-i .vl.in{color:var(--good)}
+@media (hover:hover) and (pointer:fine){ .fn-i:hover, .fn-l[data-action]:hover, .fn-sub button:not(.fn-mais):hover, .fn-cat:hover{background:var(--surface2)} }
+@media (min-width:761px){ .fn-novo{display:inline-flex; margin:0 4px 0 10px} }
+@media (max-width:760px){ #view-financas .fn-lista{margin-bottom:12px} }
 
 /* busca */
 .gres .gi{display:inline-flex; align-items:center; justify-content:center}
@@ -628,8 +653,6 @@ html[data-theme="dark"] .est-tag{filter:brightness(.8) saturate(1.1)}
   .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
   .dgrid{grid-template-columns:1fr}
   .dcard{min-width:0}
-  .fin-sum > div{padding:0 9px}
-  .fin-sum .v{font-size:13.5px}
   .seclab{padding:11px 14px}
   .trow{padding:12px 14px}
   .pomo-time{font-size:42px}
@@ -786,7 +809,7 @@ html.tt-foco-on body{overflow:hidden}
 :root{--warn-soft:#F7EEDF}
 html[data-theme="dark"]{--warn-soft:#2E2617}
 /* a aba entra só com opacidade: transform faria o botão + e as folhas fixas pularem */
-#view-tarefas.on, #view-lembretes.on, #view-mercado.on, #view-habitos.on{animation:tkVin .22s ease}
+#view-tarefas.on, #view-lembretes.on, #view-mercado.on, #view-habitos.on, #view-financas.on{animation:tkVin .22s ease}
 @keyframes tkVin{from{opacity:0}to{opacity:1}}
 .tk-main{min-width:0}
 
@@ -1121,16 +1144,17 @@ html[data-theme="dark"] .tk-pop{border-color:var(--line2); box-shadow:0 16px 44p
 }
 
 /* ===================== Mercado ===================== */
-/* mesma estrutura das Tarefas (cartões, folha de adicionar, detalhe); aqui só o que é próprio da lista de compras */
+/* folha de adicionar e detalhe como nas Tarefas; a lista é uma só, com o corredor como título, para caber mais na tela */
 .tk-tit > svg{width:20px; height:20px; color:var(--muted); flex:none; margin-left:-4px}
 .mc-qtd{display:inline-flex; align-items:center; padding:2px 9px; border-radius:99px; background:var(--surface2); color:var(--ink); font-size:12.5px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums}
-.mc-preco{font-family:var(--mono); font-size:11.5px; color:var(--muted); white-space:nowrap}
+.mc-preco{font-size:13px; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums}
 .mc-side{gap:4px}
 .trow.tk.mc.done .mc-qtd{background:none; color:var(--muted); padding:0}
 .mc-nota{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%}
 .mc-fixo{color:var(--accent); font-weight:600}
 .mc-fixo svg{width:12px; height:12px}
-.mc-total{font-family:var(--mono); font-size:12.5px; font-weight:600; color:var(--good); margin-right:2px}
+.mc-total{font-size:13.5px; font-weight:650; color:var(--good); font-variant-numeric:tabular-nums}
+.mc-parcial{margin-left:auto; font-size:13px; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums}
 /* despensa: + põe na lista; ✓ já está nela */
 .mc-add{position:relative; flex:none; width:22px; height:22px; margin-top:0; padding:0; border:2px solid var(--accent); border-radius:50%; background:none; color:var(--accent);
   display:inline-flex; align-items:center; justify-content:center; cursor:pointer}
@@ -1178,12 +1202,33 @@ html[data-theme="dark"] .mc-sug{border-color:var(--line2); box-shadow:0 16px 44p
 .mc-ord-l .icon-btn{border:0; background:none}
 .mc-ord-l .icon-btn:disabled{opacity:.25; cursor:default}
 .inp.mc-texto{font-family:var(--mono); font-size:13px; line-height:1.5; resize:vertical}
-/* cartões dos corredores mais baixos: a lista inteira cabe com menos rolagem; no PC, em duas colunas */
-.mc-g{margin-bottom:10px}
-.mc-g .tk-gh{min-height:46px; padding:10px 16px}
-.mc-g .tk-gi .em{font-size:18px}
+/* corredor: título discreto (tocar recolhe; recolhido mostra quantos são); item: linha com o nome maior */
+.view .mc-g{margin:0; padding:0 0 6px; border:0; border-radius:0; background:none; box-shadow:none; overflow:visible}
+.mc-g .tk-gh{min-height:32px; padding:10px 2px 0; gap:12px; font-size:13.5px; font-weight:700; color:var(--muted)}
+.mc-g .tk-gh:hover{background:none; color:var(--ink)}
+.mc-g .tk-gi{width:24px}
+.mc-g .tk-gi .em{font-size:15px}
+.mc-g .tk-gh[aria-expanded="true"] .tk-gc, .mc-g .tk-gh[aria-expanded="true"] > svg{display:none}
+.mc-g .tk-gl{padding:0; overflow:hidden}
+.mc-g .trow.tk{align-items:center; min-height:46px; padding:8px 2px; background:var(--bg)}
+.mc-g .trow.tk.sw-ativo{background:var(--bg)}
+.mc-g .trow.tk .ck{width:24px; height:24px; margin:0}
+.mc-g .trow.tk .tt{font-size:17px; font-weight:550}
+.mc-g .trow + .trow::before{content:''; position:absolute; top:0; left:2px; right:2px; height:1px; background:var(--line)}
+.mc-g .tk-body{flex-direction:row; flex-wrap:wrap; align-items:baseline; gap:0 8px}
+.mc-g .tk-meta{font-size:13px}
+.mc-g .tk-side{flex-direction:row; align-items:center; gap:8px; margin:0}
+.mc-g .trow.tk.done .tk-side, .mc-g .trow.tk.done .tk-meta{opacity:1}
+.mc-g .tk-lote{padding:12px 2px}
+@media (max-width:760px){
+  /* a linha vai de borda a borda, para o arrastar e o toque no círculo */
+  .mc-g .tk-gl{margin:0 -14px}
+  .mc-g .trow.tk, .mc-g .tk-lote{padding-left:16px; padding-right:16px}
+  .mc-g .trow + .trow::before{left:16px; right:16px}
+}
+@media (hover:none), (pointer:coarse){ .mc-g .trow.tk:hover{background:var(--bg)} .mc-g .tk-gh:hover{color:var(--muted)} }
 @media (min-width:900px){
-  #shopLista{columns:2; column-gap:14px}
+  #shopLista{columns:2; column-gap:36px}
   #shopLista > *{break-inside:avoid}
   #shopLista > .tk-vazio, #shopLista > .mc-pronto{column-span:all}
 }
@@ -1367,7 +1412,7 @@ html.assist #painel, html:not(.assist) #agora{display:none}
 
 /* o cartão do agora */
 .ag-card{--c-bg:var(--ink); --c-fg:var(--bg); --c-mut:rgba(245,246,243,.66); --c-sub:rgba(245,246,243,.11); --c-subh:rgba(245,246,243,.19); --c-ac:#8DC2F5; --c-late:#FF9E94;
-  --c-ok:#23935A; --c-okfg:#fff;
+  --c-ok:#1E8450; --c-okfg:#fff;
   position:relative; margin:0 0 24px; padding:22px 22px 18px; border-radius:26px; background:var(--c-bg); color:var(--c-fg); box-shadow:0 18px 40px rgba(21,26,32,.17)}
 html[data-theme="dark"] .ag-card{--c-bg:#1A2531; --c-fg:var(--ink); --c-mut:var(--muted); --c-sub:rgba(232,237,242,.07); --c-subh:rgba(232,237,242,.13); --c-ac:var(--accent); --c-late:var(--danger);
   --c-ok:var(--good); --c-okfg:#0D1A12; box-shadow:inset 0 0 0 1px rgba(77,158,232,.36), 0 18px 44px rgba(0,0,0,.45)}
@@ -1438,22 +1483,22 @@ html[data-theme="dark"] .ag-card.k-l .ag-rot svg{color:var(--warn)}
 .ag-alt-b{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; padding:12px 16px 12px 10px; border:0; background:none;
   color:var(--ink); font:inherit; text-align:left; cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .ag-alt:hover, .ag-depois:hover{background:var(--surface2)} }
-.ag-alt-t{display:flex; align-items:center; gap:7px; min-width:0; font-size:15px; font-weight:650}
-.ag-alt-t .tx{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ag-alt-t{display:flex; align-items:flex-start; gap:7px; min-width:0; font-size:15px; font-weight:650}
+.ag-alt-t .tx{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.3; overflow-wrap:anywhere}
 .ag-alt-t .ag-em{margin:0}
-.ag-alt-ic{display:inline-flex; flex:none; color:var(--muted)}
+.ag-alt-ic{display:inline-flex; flex:none; margin-top:2px; color:var(--muted)}
 .ag-alt-ic svg{width:15px; height:15px}
-.ag-alt-b small{font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ag-alt-b small{font-size:12.5px; line-height:1.35; color:var(--muted)}
 .ag-alt-b small.late{color:var(--danger)}
 .ag-alt.saindo{animation:rowDone .4s cubic-bezier(.4,0,.6,1) forwards; pointer-events:none}
 /* mais tarde: o que tem hora, em linha tracejada (ainda não é agora) */
 .ag-depois{display:flex; align-items:center; gap:10px; width:100%; margin:0 0 16px; padding:12px 16px; border:1px dashed var(--line2); border-radius:16px; background:none;
   color:var(--muted); font:inherit; font-size:14px; text-align:left; cursor:pointer}
 .ag-depois > svg{width:17px; height:17px; flex:none}
-.ag-depois > svg:last-child{width:16px; height:16px; margin-left:auto}
-.ag-depois > span{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ag-depois > svg:last-child{width:16px; height:16px}
+.ag-depois > span{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .ag-depois b{color:var(--ink); font-weight:700; font-variant-numeric:tabular-nums}
-.ag-depois small{margin-left:8px; font-size:12.5px}
+.ag-depois small{flex:none; font-size:13px; font-weight:650; font-variant-numeric:tabular-nums}
 .ag-hm{flex:none; width:52px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums}
 .ag-chips{margin:4px 0 8px}
 .ag-chips .mc-chip svg{width:16px; height:16px; flex:none; color:var(--muted)}
@@ -1597,6 +1642,14 @@ html.native.logged .native-only{display:none}
   padding:10px 12px 10px 14px; margin:0 0 16px; font-size:13.5px; font-weight:600}
 .upd-bar span{flex:1}
 .upd-bar[hidden]{display:none}
+
+.upd-bar.ag-nuvem{background:var(--warn-soft); color:var(--warn); align-items:center}
+.ag-nuvem svg{width:18px; height:18px; flex:none}
+.ag-nuvem .btn{flex:none; border-color:transparent; background:var(--surface); color:var(--ink)}
+.ag-nuvem .icon-btn{border:0; background:none; color:inherit}
+/* folha: no PC a tecla, no celular o X */
+#mFechar svg{display:none}
+@media (max-width:760px){ #mFechar{width:42px; height:42px; padding:0; justify-content:center; margin:-6px -8px -6px 0} #mFechar span{display:none} #mFechar svg{display:block} }
 
 /* interruptores e linhas de configuração */
 .sw{width:42px; height:24px; border-radius:99px; border:0; background:var(--line2); position:relative; flex:none; padding:0; transition:background .18s}
@@ -1915,22 +1968,14 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after{animation:none !im
 
   <!-- ===== FINANÇAS ===== -->
   <section class="view" id="view-financas">
-    <div class="vhead">
-      <h1 class="vtitle"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle; margin-right:8px; opacity:.6"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Finanças</h1>
-      <div class="grow"></div>
-      <button class="btn btn-ghost btn-sm" data-action="limpar-fin-mes" style="color:var(--danger)">Limpar mês</button>
-      <button class="btn btn-primary btn-sm" data-action="nova-transacao">+ Lançamento</button>
+    <div class="tk-top">
+      <h1 class="vtitle tk-tit so">Finanças</h1>
+      <div class="fn-mes" id="finMes"></div>
+      <button class="btn btn-primary btn-sm fn-novo" data-action="nova-transacao">+ Lançamento</button>
+      <button class="icon-btn" data-action="fin-opcoes" aria-haspopup="menu" aria-label="Opções de Finanças" title="Opções de Finanças"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></button>
     </div>
-    <div class="fin-month-nav">
-      <button class="btn btn-ghost" data-action="fin-prev">←</button>
-      <div class="fin-month-label" id="finMes"></div>
-      <button class="btn btn-ghost" data-action="fin-next">→</button>
-    </div>
-    <div class="sumrow" id="finResumo"></div>
-    <div id="finMeta"></div>
-    <div id="finBars"></div>
-    <div id="finParcelas"></div>
-    <div id="finLista"></div>
+    <div id="finCorpo"></div>
+    <button class="tk-fab" data-action="nova-transacao" aria-label="Novo lançamento" title="Novo lançamento"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
   </section>
 
   <!-- ===== ESTUDOS ===== -->
@@ -2086,7 +2131,7 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after{animation:none !im
 
 <div class="mback" id="mback">
   <div class="modal" role="dialog" aria-modal="true">
-    <div class="mhead"><h2 id="mTitle"></h2><button class="btn btn-ghost btn-sm" data-action="fechar-modal">Esc</button></div>
+    <div class="mhead"><h2 id="mTitle"></h2><button class="btn btn-ghost btn-sm" data-action="fechar-modal" id="mFechar" aria-label="Fechar"><span>Esc</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
     <div class="mbody" id="mBody"></div>
     <div class="mfoot" id="mFoot"></div>
   </div>
@@ -2391,7 +2436,7 @@ function renderBottomNav(){
   const bn = document.getElementById('bottomNav');
   if(!bn) return;
   if(agAtivo()){
-    bn.innerHTML = '<button class="bn-item' + (VIEW === 'hoje' ? ' active' : '') + '" data-view="hoje" aria-label="Agora" title="Agora"><span class="ic">' + licn('sparkles') + '</span></button>' +
+    bn.innerHTML = '<button class="bn-item' + (VIEW === 'hoje' ? ' active' : '') + '" data-view="hoje" aria-label="Agora" title="Agora"><span class="ic">' + licn('house') + '</span></button>' +
       '<button class="bn-item bn-anotar" data-action="ag-mais-um" aria-label="Anotar" title="Anotar"><span class="ic">' + licn('plus') + '</span></button>' +
       '<button class="bn-item' + (VIEW !== 'hoje' ? ' active' : '') + '" data-action="mais" aria-label="Tudo" title="Tudo"><span class="ic">' + licn('layout-grid') + '</span></button>';
     return;
@@ -2412,6 +2457,7 @@ function setView(v){
   if(v !== 'lembretes'){ LM_ADD = false; LM_NAV = false; }
   if(v !== 'mercado') MC_ADD = false;
   if(v !== 'hoje'){ AG_ADD = false; AG_FOCO = ''; agCapSync(); }
+  if(v === 'financas' && mudou) finMesHoje();
   if(v !== 'habitos') HB_ADD = false;
   else{ HB_V = 'hoje'; HB_DIA = null; HB_SEM = 0; }
   document.querySelectorAll('.nav-item[data-view]').forEach(n => n.classList.toggle('on', n.dataset.view === v));
@@ -2430,6 +2476,8 @@ function setView(v){
 }
 
 /* ===================== Linhas e blocos ===================== */
+LICN['house'] = '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+LICN['cloud-off'] = '<path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/>';
 LICN['trash-2'] = '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>';
 LICN['more-vertical'] = '<circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="19" r="1.2"/>';
 LICN['chevrons-up-down'] = '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>';
@@ -2635,7 +2683,7 @@ function renderHoje(){
 }
 
 /* ===================== Agora: o assistente ===================== */
-/* A tela inicial não mostra listas: mostra uma coisa de cada vez, o motivo e as escolhas (feito, começar, depois).
+/* A tela inicial não mostra listas: mostra uma coisa de cada vez, o motivo e as escolhas (feito, depois).
    De manhã, o plano do dia (o que entra hoje); à noite, fechar o dia (resolver o que sobrou, uma de cada vez).
    O que aparece entra por um campo só, que separa sozinho em tarefa, lembrete, hábito ou compra.
    O painel antigo continua em Dados > Tela inicial. */
@@ -2871,7 +2919,7 @@ function agQuandoTxt(d){ return d.hora || AG_PER[d.per][1]; }
 function agDepoisLinhaHTML(xs){
   const d = xs[0];
   return '<button class="ag-depois" data-action="ag-agenda" aria-haspopup="menu">' + licn('hourglass') +
-    '<span>Mais tarde: <b>' + esc(agQuandoTxt(d)) + '</b> ' + esc((d.emoji ? d.emoji + ' ' : '') + d.titulo) + (xs.length > 1 ? '<small>e mais ' + (xs.length - 1) + '</small>' : '') + '</span>' +
+    '<span>Mais tarde: <b>' + esc(agQuandoTxt(d)) + '</b> ' + esc((d.emoji ? d.emoji + ' ' : '') + d.titulo) + '</span>' + (xs.length > 1 ? '<small aria-label="e mais ' + (xs.length - 1) + '">+' + (xs.length - 1) + '</small>' : '') +
     licn('chevron-down') + '</button>';
 }
 function agAgendaHTML(){
@@ -2882,7 +2930,7 @@ function agAgendaHTML(){
 }
 function agVazioHTML(depois, ok, n){
   if(!S.tasks.length && !S.reminders.length && !hbAtivos().length)
-    return '<article class="ag-card ag-vazio"><p class="ag-rot">' + licn('sparkles') + '<span>Para começar</span></p>' +
+    return '<article class="ag-card ag-vazio"><p class="ag-rot">' + licn('pencil') + '<span>Para começar</span></p>' +
       '<h2 class="ag-tit">Me diga o que precisa fazer.</h2>' +
       '<p class="ag-mot">Escreva do seu jeito. Eu separo em tarefa, lembrete, hábito ou compra e trago aqui na hora certa.</p>' +
       '<div class="ag-ex">' + AG_EXEMPLOS.map(x => '<button class="ag-exb" data-action="ag-exemplo" data-t="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div></article>';
@@ -2909,6 +2957,28 @@ function agChipsHTML(pk){
   if(!a.fechado && pk !== 'x:fechar' && nowMin() >= agHoraFechar() - 180 && agItensFechar().length) xs.push('<button class="mc-chip" data-action="ag-fluxo" data-f="fechar">' + licn('sunset') + 'Fechar o dia</button>');
   return xs.length ? '<div class="mc-chips ag-chips">' + xs.join('') + '</div>' : '';
 }
+/* a nuvem falhou: 'erro' (não recebe as mudanças), 'sem' (não conectou ao abrir) ou 'fora' (sem login). Sem internet não é
+   falha: as mudanças ficam no aparelho e sobem depois, então o aviso espera a conexão voltar. */
+let NUVEM = '';
+window.__nuvem = st => {
+  if(st === NUVEM) return;
+  NUVEM = st;
+  if(VIEW === 'hoje' && agAtivo() && !agOcupado()) renderAgora();
+};
+/* menu, folha, voz ou animação abertos: a tela não se redesenha por baixo */
+function agOcupado(){ return $('#mback').classList.contains('on') || !!POP || AG_ADD || VOZ.aberto || !!document.querySelector('#agCorpo .saindo'); }
+function agSemNuvem(){ try{ return localStorage.getItem('central.semNuvem') === '1'; }catch(e){ return false; } }
+function agNuvemHTML(){
+  if(!NUVEM || navigator.onLine === false || (NUVEM === 'fora' && agSemNuvem())) return '';
+  const [txt, bt, acao] = {
+    erro:['As mudanças não estão chegando à nuvem. O motivo está em Dados.', 'Tentar de novo', 'nuvem-reabrir'],
+    sem:['A nuvem não conectou. O que você anota fica só neste aparelho.', 'Reconectar', 'nuvem-reabrir'],
+    fora:['Sem login, o que você anota fica só neste aparelho.', 'Entrar', 'nuvem-entrar']
+  }[NUVEM];
+  return '<div class="upd-bar ag-nuvem" role="status">' + licn('cloud-off') + '<span>' + txt + '</span><button class="btn btn-sm" data-action="' + acao + '">' + bt + '</button>' +
+    (NUVEM === 'fora' ? '<button class="icon-btn sm" data-action="nuvem-dispensar" aria-label="Agora não">' + licn('x') + '</button>' : '') + '</div>';
+}
+['online', 'offline'].forEach(ev => window.addEventListener(ev, () => { if(NUVEM && VIEW === 'hoje' && agAtivo() && !agOcupado()) renderAgora(); }));
 function agBackupHTML(){
   if(!S.tasks.length && !S.habits.length) return '';
   const lbk = S.meta.lastBackupAt, d = lbk ? Math.floor((Date.now() - new Date(lbk).getTime()) / 864e5) : null;
@@ -2925,7 +2995,7 @@ function renderAgora(){
   cab.innerHTML = '<h1 class="ag-ola">' + (hr < 5 || hr >= 18 ? 'Boa noite.' : hr < 12 ? 'Bom dia.' : 'Boa tarde.') + '</h1>' +
     (n ? '<div class="ag-prog' + (ok === n ? ' cheio' : '') + '"><span class="ag-barra" role="progressbar" aria-label="Feitos hoje" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + ok + '"><i style="width:' + Math.round(ok / n * 100) + '%"></i></span>' +
       '<span>' + (ok === n ? 'Tudo feito hoje' : ok + ' de ' + n + ' feitos hoje') + '</span></div>' : '');
-  let h = agFocoHTML(), pk = '';
+  let h = agNuvemHTML() + agFocoHTML(), pk = '';
   if(agPlanoMostrar()) h += agPlanoHTML();
   else{
     const e = agEscolha();
@@ -2946,13 +3016,13 @@ function agTick(){
   const primeira = !agTick.min;
   agTick.min = m;
   if(primeira || VIEW !== 'hoje' || !agAtivo()) return;
-  if($('#mback').classList.contains('on') || POP || AG_ADD || document.querySelector('#agCorpo .saindo')) return;
+  if(agOcupado()) return;
   renderAgora();
 }
 function agNavSync(){
   const ag = agAtivo();
   document.documentElement.classList.toggle('assist', ag);
-  TABS.hoje = ag ? {ic:'sparkles', lb:'Agora'} : {ic:'layout-dashboard', lb:'Hoje'};
+  TABS.hoje = ag ? {ic:'house', lb:'Agora'} : {ic:'layout-dashboard', lb:'Hoje'};
   const n = document.querySelector('.side .nav-item[data-view="hoje"]');
   if(n){
     n.dataset.label = TABS.hoje.lb; n.setAttribute('aria-label', TABS.hoje.lb);
@@ -3644,7 +3714,7 @@ function renderAgCard(){
   const el = document.getElementById('cardAg');
   if(!el) return;
   const on = agAtivo(), cap = agCap();
-  el.innerHTML = '<h3>Tela inicial</h3><p>Com o assistente, a tela inicial mostra uma coisa de cada vez e você só escolhe: feito, começar ou depois. Sem ele, volta o painel com as listas de hoje.</p>' +
+  el.innerHTML = '<h3>Tela inicial</h3><p>Com o assistente, a tela inicial mostra uma coisa de cada vez e você só escolhe: feito ou depois. Sem ele, volta o painel com as listas de hoje.</p>' +
     '<div class="nrow"><span class="nl">Assistente<small>' + (on ? 'a tela inicial é o Agora' : 'a tela inicial é o painel de hoje') + '</small></span>' + swHTML('ag-modo', 'inicio', on) + '</div>' +
     '<div class="nrow' + (on ? '' : ' off') + '"><span class="nl">Tarefas marcadas no plano do dia<small>as outras vão para amanhã, se você não marcar</small></span>' +
       '<span class="seg ag-capseg" role="group" aria-label="Tarefas no plano">' + [3, 5, 7].map(n => '<button class="' + (cap === n ? 'on' : '') + '" data-action="ag-cap" data-n="' + n + '" aria-pressed="' + (cap === n) + '">' + n + '</button>').join('') + '</span></div>' +
@@ -4806,7 +4876,7 @@ function tkGrupos(){
   const base = tkBase();
   const cx = sortTasks(base.filter(x => tkEhCaixa(x, t)));
   const resto = base.filter(x => !tkEhCaixa(x, t));
-  if(cx.length) gs.push({k:'cx', ic:'inbox', nome:'Caixa do dia', itens:cx, ctx:sp.trim()});
+  if(cx.length) gs.push({k:'cx', ic:'inbox', nome:'Caixa do dia', itens:cx, ctx:ctxHoje.trim()});
   if(modo === 'projeto'){
     const porPj = {}, sem = [];
     resto.forEach(x => { const p = projById(x.projectId); if(p) (porPj[p.id] = porPj[p.id] || []).push(x); else sem.push(x); });
@@ -6770,161 +6840,105 @@ function salvarLugar(){
 
 /* ===================== Finanças ===================== */
 const FIN_CATS = ['alimentação','transporte','moradia','saúde','lazer','educação','assinatura','pessoal','trabalho','outro'];
-let FIN_MES = new Date().getMonth(), FIN_ANO = new Date().getFullYear(), FIN_CAT = '', FIN_PARC_OPEN = false, FIN_BARS_OPEN = false, FIN_FIXAS_OPEN = false;
+/* mês aberto na tela e o mês em que o app estava quando ele foi escolhido (para acompanhar a virada) */
+let FIN_MES = new Date().getMonth(), FIN_ANO = new Date().getFullYear(), FIN_REF = today().slice(0, 7), FIN_CAT = '', FIN_BARS_OPEN = false, FIN_FIXAS_OPEN = false;
 function fmtR(v){ return 'R$ ' + Math.abs(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-function finOfMonth(){ return S.finances.filter(f => { const d = new Date(f.date); return d.getMonth() === FIN_MES && d.getFullYear() === FIN_ANO; }); }
-
-function renderFinancas(){
-  const isCurrentMonth = FIN_MES === new Date().getMonth() && FIN_ANO === new Date().getFullYear();
-  $('#finMes').innerHTML = licn('calendar') + ' ' + MES[FIN_MES] + ' ' + FIN_ANO + (isCurrentMonth ? '<span style="font-size:11px; color:var(--accent); margin-left:8px; font-weight:400">atual</span>' : '');
-  const fs = finOfMonth();
-  const receitas = fs.filter(f => f.type === 'receita').reduce((s,f) => s + f.amount, 0);
-  const despesas = fs.filter(f => f.type === 'despesa').reduce((s,f) => s + f.amount, 0);
-  const saldo = receitas - despesas;
-
-  /* === DESPESAS FIXAS: lista independente, nunca apagada por Limpar mês === */
-  const fixList = (S.fixedExpenses || []).slice().sort((a,b) => b.amount - a.amount);
-  const totalFixas = fixList.reduce((s2,f) => s2 + f.amount, 0);
-  const normW = s2 => (s2 || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]/g,'').replace(/\s+/g,' ').trim();
-  const wordsOf = s2 => normW(s2).split(' ').filter(w => w.length > 1);
-  const matchFix = (fx, tx) => {
-    const fxW = wordsOf(fx.name), tW = wordsOf(tx.title);
-    const common = fxW.filter(w => tW.includes(w));
-    return common.length >= 2 || (fxW[0] && tW[0] && fxW[0] === tW[0] && fxW[0].length > 3) || fxW.some(w => tW.includes(w) && w.length >= 3);
-  };
-  const pagas = [], pendentes = [];
-  fixList.forEach(fx => {
-    const found = fs.some(f => f.type === 'despesa' && matchFix(fx, f));
-    if(found) pagas.push(fx); else pendentes.push(fx);
-  });
-  const fixasPendTotal = pendentes.reduce((s2,f) => s2 + f.amount, 0);
-
-  const meta10 = receitas * 0.10;
-  const disponivel = saldo - meta10 - fixasPendTotal;
-
-  $('#finResumo').innerHTML = '<div class="card fin-sum">' +
-    '<div><div class="k">Receitas</div><div class="v fin-in">' + fmtR(receitas) + '</div></div>' +
-    '<div><div class="k">Despesas</div><div class="v fin-out">' + fmtR(despesas) + '</div></div>' +
-    '<div><div class="k">Saldo</div><div class="v" style="color:' + (saldo >= 0 ? 'var(--good)' : 'var(--danger)') + '">' + (saldo < 0 ? '\u2212' : '') + fmtR(Math.abs(saldo)) + '</div></div></div>';
-
-  /* card de planejamento */
-  let metaHtml = '<div class="card" style="padding:14px 18px; margin-bottom:16px">';
-  metaHtml += '<div style="font-weight:700; font-size:13px; margin-bottom:10px">' + licn('trending-down') + ' Planejamento</div>';
-  metaHtml += '<div style="display:flex; justify-content:space-between; font-size:13px; padding:4px 0; border-bottom:1px solid var(--line)">' +
-    '<span>Saldo do m\u00eas</span><span class="mono">' + (saldo >= 0 ? '' : '-') + fmtR(saldo) + '</span></div>';
-  metaHtml += '<div style="display:flex; justify-content:space-between; font-size:13px; padding:4px 0; border-bottom:1px solid var(--line); color:var(--accent)">' +
-    '<span>\u2212 Poupan\u00e7a 10%</span><span class="mono">' + fmtR(meta10) + '</span></div>';
-  if(fixasPendTotal > 0){
-    metaHtml += '<div style="display:flex; justify-content:space-between; font-size:13px; padding:4px 0; border-bottom:1px solid var(--line); color:var(--warn)">' +
-      '<span>\u2212 Fixas que ainda v\u00e3o sair</span><span class="mono">' + fmtR(fixasPendTotal) + '</span></div>';
-  }
-  metaHtml += '<div style="display:flex; justify-content:space-between; font-size:14px; padding:6px 0; font-weight:700; color:' + (disponivel >= 0 ? 'var(--good)' : 'var(--danger)') + '">' +
-    '<span>Dispon\u00edvel</span><span class="mono">' + (disponivel >= 0 ? '' : '-') + fmtR(disponivel) + '</span></div>';
-
-  /* lista de fixas (gerenci\u00e1vel) */
-  metaHtml += '<div style="border-top:1px solid var(--line); margin-top:6px; padding-top:8px">';
-  metaHtml += '<div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); cursor:pointer" data-action="toggle-fixas-detalhe">' +
-    '<span>' + licn('credit-card') + ' Despesas fixas</span>' +
-    '<span class="mono">' + (fixList.length ? fmtR(totalFixas) + '/m\u00eas ' : '') + chevHTML(FIN_FIXAS_OPEN) + '</span></div>';
-  if(FIN_FIXAS_OPEN){
-    if(pagas.length){
-      metaHtml += '<div style="font-size:11px; color:var(--good); padding:6px 0 2px 20px; font-weight:600">\u2713 J\u00e1 pagas neste m\u00eas</div>';
-      pagas.forEach(fx => {
-        metaHtml += '<div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:3px 0 3px 20px; color:var(--muted)">' +
-          '<span style="text-decoration:line-through; cursor:pointer" data-action="edit-fixa" data-id="' + fx.id + '">' + esc(fx.name) + '</span>' +
-          '<span class="mono">' + fmtR(fx.amount) + '</span></div>';
-      });
-    }
-    if(pendentes.length){
-      metaHtml += '<div style="font-size:11px; color:var(--warn); padding:6px 0 2px 20px; font-weight:600">\u2022 Ainda v\u00e3o sair</div>';
-      pendentes.forEach(fx => {
-        metaHtml += '<div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:3px 0 3px 20px">' +
-          '<span style="cursor:pointer" data-action="edit-fixa" data-id="' + fx.id + '">' + esc(fx.name) + '</span>' +
-          '<span class="mono">' + fmtR(fx.amount) + '</span></div>';
-      });
-    }
-    if(!fixList.length){
-      metaHtml += '<div style="font-size:12px; color:var(--muted); padding:8px 0 4px 20px">Nenhuma despesa fixa cadastrada.</div>';
-    }
-    metaHtml += '<button class="btn btn-sm" data-action="nova-fixa" style="margin:8px 0 0 20px">+ Adicionar fixa</button>';
-  }
-  metaHtml += '</div>';
-
-  if(disponivel < 0){
-    metaHtml += '<div style="font-size:12px; color:var(--danger); margin-top:6px">\u26a0 Or\u00e7amento no limite.</div>';
-  }
-  metaHtml += '</div>';
-  $('#finMeta').innerHTML = metaHtml;
-
-
-
-  /* alertas de parcelas */
-  const parcelas = fs.filter(f => f.installment && /^\d+\/\d+$/.test(f.installment));
-  let parcHtml = '';
-  if(parcelas.length){
-    const alertas = [];
-    parcelas.forEach(f => {
-      const [cur, tot] = f.installment.split('/').map(Number);
-      let type = 'info', label = f.installment + ' (faltam ' + (tot - cur) + ')';
-      if(cur === tot){ type = 'last'; label = '\u00faltima parcela (' + f.installment + ')'; }
-      else if(cur === tot - 1){ type = 'near'; label = 'pen\u00faltima (' + f.installment + ')'; }
-      alertas.push({text: f.title + ' \u2013 ' + label, type, amount: f.amount, remaining: tot - cur, title: f.title});
+const finMesTela = () => FIN_ANO + '-' + pad(FIN_MES + 1);
+function finMesHoje(){ const [a, m] = today().split('-').map(Number); FIN_ANO = a; FIN_MES = m - 1; FIN_REF = today().slice(0, 7); FIN_CAT = ''; }
+/* pelo texto da data: new Date('2026-12-01') é meia-noite em Londres, ainda 30 de novembro aqui */
+function finOfMonth(){ const m = finMesTela(); return S.finances.filter(f => (f.date || '').slice(0, 7) === m); }
+/* as fixas pagas no mês. Um lançamento paga uma fixa só: primeiro as de mesmo nome, depois as que têm o nome inteiro no lançamento
+   com valor parecido, depois as que têm parte do nome e quase o mesmo valor ("Conta de luz" não paga "Conta de água") */
+function finPagas(fixas, fs){
+  const vazias = new Set(['de', 'do', 'da', 'dos', 'das', 'o', 'a', 'os', 'as', 'e', 'no', 'na', 'em', 'com', 'para', 'por', 'conta', 'pagamento', 'pgto', 'mensalidade', 'fatura', 'assinatura', 'boleto', 'plano', 'debito', 'pix']);
+  const pal = x => { const t = [...new Set(semAcento(x || '').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1))], u = t.filter(w => !vazias.has(w)); return u.length ? u : t; };
+  const livres = fs.filter(f => f.type === 'despesa').map(f => ({f, w:pal(f.title)})), ids = new Set(), pares = [];
+  fixas.forEach(fx => {
+    const a = pal(fx.name);
+    if(!a.length) return;
+    livres.forEach(x => {
+      const comuns = a.filter(w => x.w.includes(w)).length;
+      if(!comuns) return;
+      const r = fx.amount > 0 ? x.f.amount / fx.amount : 1, dif = Math.abs(r - 1);
+      const nota = comuns === a.length && comuns === x.w.length ? 3 : comuns === a.length && r >= 1 / 3 && r <= 3 ? 2 : dif <= .1 ? 1 : 0;
+      if(nota) pares.push({fx, x, nota, dif});
     });
-    alertas.sort((a,b) => a.remaining - b.remaining || a.title.localeCompare(b.title));
-    const totalParc = alertas.reduce((s2, a) => s2 + a.amount, 0);
-    parcHtml += '<div class="seclab" style="cursor:pointer" data-action="toggle-fin-parc">' +
-      '<span class="sec-ic">' + licn('receipt') + '</span>' +
-      '<span>Parcelas</span><span class="n">' + alertas.length + '</span>' +
-      '<span class="mono" style="font-size:12px; color:var(--danger); margin-left:8px">' + fmtR(totalParc) + '</span>' +
-      '<span class="rule"></span>' +
-      chevHTML(FIN_PARC_OPEN) + '</div>';
-    if(FIN_PARC_OPEN){
-      parcHtml += '<div class="list">';
-      alertas.forEach(a => {
-        const color = a.type === 'last' ? 'var(--good)' : a.type === 'near' ? 'var(--warn)' : 'var(--muted)';
-        parcHtml += '<div class="trow" style="cursor:default"><span class="lem-flag" style="color:' + color + '">' +
-          (a.type === 'last' ? '\u2713' : a.type === 'near' ? '\u26a0' : '\u2022') + '</span>' +
-          '<span class="tt">' + esc(a.text) + '</span>' +
-          '<span class="tmeta"><span class="amt fin-out">' + fmtR(a.amount) + '</span></span></div>';
-      });
-      parcHtml += '</div>';
-    }
-  }
-  $('#finParcelas').innerHTML = parcHtml;
+  });
+  pares.sort((p, q) => q.nota - p.nota || p.dif - q.dif).forEach(p => { if(p.x.usado || ids.has(p.fx.id)) return; p.x.usado = true; ids.add(p.fx.id); });
+  return ids;
+}
+const finV = (v, sinal) => (sinal || '') + 'R$ ' + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+function finOpcoesHTML(){
+  const n = finOfMonth().length;
+  return '<button class="tk-mi" role="menuitem" data-action="nova-transacao">' + licn('plus') + '<span class="l">Novo lançamento</span></button>' +
+    '<button class="tk-mi" role="menuitem" data-action="nova-fixa">' + licn('repeat') + '<span class="l">Nova despesa fixa</span></button>' +
+    (n ? '<div class="tk-msep"></div><button class="tk-mi del" role="menuitem" data-action="limpar-fin-mes">' + licn('trash-2') + '<span class="l">Limpar ' + MESES_LONGOS[FIN_MES] + '</span><span class="c">' + n + '</span></button>' : '');
+}
+/* Finanças: quanto dá para gastar, a conta que leva até lá, as categorias e os lançamentos. Vermelho só quando falta dinheiro. */
+function renderFinancas(){
+  const hj = today().slice(0, 7);
+  /* o app ficou aberto na virada: quem estava no mês de hoje vai para o novo */
+  if(FIN_REF !== hj){ if(finMesTela() === FIN_REF) finMesHoje(); FIN_REF = hj; }
+  const mes = finMesTela(), passou = mes < hj, futuro = mes > hj, nomeMes = MESES_LONGOS[FIN_MES], outroAno = String(FIN_ANO) !== hj.slice(0, 4);
+  $('#finMes').innerHTML = '<button class="icon-btn" data-action="fin-prev" aria-label="Mês anterior" title="Mês anterior">' + licn('chevron-left') + '</button>' +
+    '<span aria-live="polite">' + (outroAno ? cap1(MES[FIN_MES]) + ' ' + FIN_ANO : cap1(nomeMes)) + '</span>' +
+    '<button class="icon-btn" data-action="fin-next" aria-label="Próximo mês" title="Próximo mês">' + licn('chevron-right') + '</button>';
+  const rot = $('#finMes span');
+  if(!outroAno && rot.scrollWidth > rot.clientWidth + 1) rot.textContent = cap1(MES[FIN_MES]);
 
-  const porCat = {};
-  fs.filter(f => f.type === 'despesa').forEach(f => { const c = f.category || 'outro'; porCat[c] = (porCat[c] || 0) + f.amount; });
-  const ks = Object.keys(porCat).sort((a,b) => porCat[b] - porCat[a]);
-  const maxC = ks.length ? porCat[ks[0]] : 0;
-  let barsHtml = '';
+  const fs = finOfMonth(), soma = xs => xs.reduce((a, f) => a + (+f.amount || 0), 0), desps = fs.filter(f => f.type === 'despesa');
+  const rec = soma(fs.filter(f => f.type === 'receita')), desp = soma(desps), parc = desps.filter(f => /^\d+\/\d+$/.test(f.installment || ''));
+  const fixas = passou ? [] : (S.fixedExpenses || []).slice().sort((a, b) => b.amount - a.amount), pagas = finPagas(fixas, fs);
+  const pend = fixas.filter(f => !pagas.has(f.id)), vFix = soma(pend), poup = passou ? 0 : rec * .1;
+  const total = Math.round((rec - desp - poup - vFix) * 100) / 100, falta = total < 0;
+
+  /* o número do topo. Sem receita lançada ainda, "disponível" seria só uma conta negativa: mostra quanto já está comprometido */
+  let h = '';
+  if(fs.length || fixas.length){
+    const semRec = !passou && !rec;
+    const txt = semRec ? 'Ainda sem receita em ' + nomeMes + '. Já saem' : passou ? (falta ? 'Faltou em ' : 'Sobrou em ') + nomeMes :
+      futuro ? (falta ? 'Falta em ' : 'Previsto para ') + nomeMes : falta ? 'Falta para fechar o mês' : 'Disponível até o fim do mês';
+    h += '<div class="fn-topo"><p>' + txt + '</p><strong' + (falta && !semRec ? ' class="neg"' : '') + '>' + finV(semRec ? desp + vFix : total) + '</strong></div>';
+    const lin = (nome, v, sinal, sub, a, ab) => { const t = a ? 'button' : 'div';
+      return '<' + t + ' class="fn-l"' + (a ? ' data-action="' + a + '" aria-expanded="' + ab + '"' : '') + '><span class="nm">' + nome + (sub ? ' <small>' + sub + '</small>' : '') + (a ? licn(ab ? 'chevron-down' : 'chevron-right') : '') + '</span>' +
+        '<span class="vl">' + finV(v, v ? sinal : '') + '</span></' + t + '>'; };
+    h += '<div class="fn-conta">' + lin('Receitas', rec, '') +
+      lin('Despesas', desp, '\u2212', parc.length ? parc.length + (parc.length > 1 ? ' parcelas, ' : ' parcela, ') + finV(soma(parc)) : '') +
+      (poup ? lin('Poupança', poup, '\u2212', '10% das receitas') : '');
+    if(fixas.length){
+      h += lin('Fixas a pagar', vFix, '\u2212', pend.length ? pend.length + ' de ' + fixas.length : 'todas pagas', 'toggle-fixas-detalhe', FIN_FIXAS_OPEN);
+      if(FIN_FIXAS_OPEN) h += '<div class="fn-sub">' + pend.concat(fixas.filter(f => pagas.has(f.id))).map(f => '<button class="' + (pagas.has(f.id) ? 'pg' : '') + '" data-action="edit-fixa" data-id="' + f.id + '">' +
+        '<span>' + esc(f.name) + (pagas.has(f.id) ? ' <small>paga</small>' : '') + '</span><span class="vl">' + finV(f.amount) + '</span></button>').join('') +
+        '<button class="fn-mais" data-action="nova-fixa">Adicionar fixa</button></div>';
+    }
+    h += '</div>';
+  }
+
+  /* por categoria: as três maiores; tocar filtra os lançamentos */
+  const cat = {};
+  desps.forEach(f => { const c = f.category || 'outro'; cat[c] = (cat[c] || 0) + (+f.amount || 0); });
+  const ks = Object.keys(cat).sort((a, b) => cat[b] - cat[a]);
+  if(FIN_CAT && !(FIN_CAT in cat)) FIN_CAT = '';
   if(ks.length){
-    barsHtml += '<div class="seclab" style="cursor:pointer" data-action="toggle-fin-bars">' +
-      '<span class="sec-ic">' + licn('bar-chart') + '</span>' +
-      '<span>Despesas por categoria</span><span class="n">' + ks.length + '</span><span class="rule"></span>' +
-      chevHTML(FIN_BARS_OPEN) + '</div>';
-    if(FIN_BARS_OPEN){
-      barsHtml += '<div class="card bars">' + ks.map(k =>
-        '<div class="bar-row" style="cursor:pointer" data-action="fin-cat" data-c="' + esc(k) + '">' +
-        '<span class="bar-lab">' + esc(k) + '</span>' +
-        '<span class="bar-track"><span class="bar-fill" style="width:' + Math.max(3, Math.round(porCat[k] / maxC * 100)) + '%; background:' + (FIN_CAT === k ? 'var(--accent)' : 'var(--danger)') + '"></span></span>' +
-        '<span class="bar-v">' + fmtR(porCat[k]) + '</span></div>').join('') + '</div>' +
-        (FIN_CAT ? '<button class="btn btn-ghost btn-sm" data-action="fin-cat" data-c="" style="margin:6px 0">\u2715 Limpar filtro: ' + esc(FIN_CAT) + '</button>' : '');
-    }
+    const vis = FIN_BARS_OPEN || ks.length <= 4 ? ks : ks.filter((k, i) => i < 3 || k === FIN_CAT);
+    h += '<h2 class="fn-h">Despesas por categoria</h2><div class="fn-cats">' + vis.map(k => '<button class="fn-cat' + (FIN_CAT === k ? ' on' : '') + '" data-action="fin-cat" data-c="' + esc(k) + '" aria-pressed="' + (FIN_CAT === k) + '">' +
+      '<span>' + esc(cap1(k)) + '</span><span class="vl">' + finV(cat[k]) + '</span><i style="width:' + Math.max(2, Math.round(cat[k] / cat[ks[0]] * 100)) + '%"></i></button>').join('') +
+      (ks.length > 4 ? '<button class="fn-mais" data-action="toggle-fin-bars" aria-expanded="' + FIN_BARS_OPEN + '">' + (FIN_BARS_OPEN ? 'Mostrar menos' : 'Ver todas as ' + ks.length) + '</button>' : '') + '</div>';
   }
-  $('#finBars').innerHTML = barsHtml;
 
-  const filtered = FIN_CAT ? fs.filter(f => (f.category || 'outro') === FIN_CAT) : fs;
-  const sorted = filtered.slice().sort((a,b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
-  const label = FIN_CAT ? 'Lançamentos: ' + FIN_CAT : 'Lançamentos';
-  $('#finLista').innerHTML = !sorted.length
-    ? '<div class="list" style="margin-top:14px"><div class="empty">' + (FIN_CAT ? 'Nenhum lançamento em "' + esc(FIN_CAT) + '" neste mês.' : 'Nenhum lançamento em ' + MES[FIN_MES] + '.') + '</div></div>'
-    : secHTML(label, sorted.length, '', 'list') + '<div class="list">' + sorted.map(f =>
-      '<div class="trow fin-row" data-action="edit-fin" data-id="' + f.id + '">' +
-      '<span class="tt">' + esc(f.title) + (f.installment ? ' <span class="tag-chip">' + esc(f.installment) + '</span>' : '') + '</span><span class="tmeta">' +
-      (f.category ? '<span class="tag-chip">' + esc(f.category) + '</span>' : '') +
-      '<span class="due">' + f.date.slice(8,10) + '/' + f.date.slice(5,7) + '</span>' +
-      '<span class="amt ' + (f.type === 'receita' ? 'fin-in' : 'fin-out') + '">' + (f.type === 'receita' ? '+' : '-') + fmtR(f.amount) + '</span>' +
-      '</span></div>').join('') + '</div>';
+  /* lançamentos, do mais novo para o mais antigo */
+  const xs = (FIN_CAT ? desps.filter(f => (f.category || 'outro') === FIN_CAT) : fs).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  if(!xs.length) h += '<div class="tk-vazio">' + licn('wallet') + '<p>Nada lançado em ' + nomeMes + '.' + (passou ? '' : ' Toque no + e diga, por exemplo, almoço 35 reais.') + '</p></div>';
+  else h += '<h2 class="fn-h">' + (FIN_CAT ? 'Lançamentos: ' + esc(FIN_CAT) : 'Lançamentos') + (FIN_CAT ? '<button class="fn-mais" data-action="fin-cat" data-c="' + esc(FIN_CAT) + '">Ver todos</button>' : '') + '</h2><div class="fn-lista">' + xs.map(f => {
+    const pc = /^(\d+)\/(\d+)$/.exec(f.installment || ''), ent = f.type === 'receita';
+    const sub = [f.category ? esc(cap1(f.category)) : '', pc ? (+pc[1] === +pc[2] ? 'última parcela' : 'parcela ' + +pc[1] + ' de ' + +pc[2]) : esc(f.installment || '')].filter(Boolean).join(', ');
+    return '<button class="fn-i" data-action="edit-fin" data-id="' + f.id + '"><span class="nm">' + esc(f.title) + (sub ? '<small>' + sub + '</small>' : '') + '</span>' +
+      '<span class="vl' + (ent ? ' in' : '') + '">' + finV(f.amount, ent ? '+' : '') + '<small>' + (f.date ? tkDataTxt(f.date.slice(0, 10)) : '') + '</small></span></button>';
+  }).join('') + '</div>';
+  $('#finCorpo').innerHTML = h;
+  /* valor grande ou letra aumentada: o número encolhe até caber inteiro */
+  const n = document.querySelector('#finCorpo .fn-topo strong');
+  if(n) for(let t = 100; n.scrollWidth > n.clientWidth + 1 && t > 50; ) n.style.fontSize = 'calc(var(--fn-n) * ' + ((t -= 5) / 100) + ')';
 }
 function openTransacao(id){
   const f = id ? S.finances.find(x => x.id === id) : null;
@@ -6979,7 +6993,7 @@ function openFixa(id){
       '<div class="field"><label>Valor mensal (R$)</label><input class="inp mono money" id="f_fxamt" type="text" inputmode="numeric" autocomplete="off" value="' + (d.amount ? moneyFmt(d.amount) : '') + '" placeholder="R$ 0,00" style="width:100%"></div>' +
       '<div class="field"><label>Categoria</label><input class="inp" id="f_fxcat" value="' + esc(d.category || '') + '" list="fincatlist" style="width:100%"></div>' +
     '</div>' +
-    '<p class="vsub" style="margin:8px 0 0; font-size:11.5px">O nome é usado para cruzar com os lançamentos do mês. Use o nome que aparece no extrato.</p>';
+    '<p class="vsub" style="margin:8px 0 0; font-size:11.5px">Ela conta como paga quando um lançamento do mês tem o nome dela. Use o nome que aparece no extrato.</p>';
   const foot = (M.id ? '<button class="btn btn-danger" data-action="excluir-fixa">Excluir</button>' : '') +
     '<div class="grow"></div><button class="btn btn-ghost" data-action="fechar-modal">Cancelar</button>' +
     '<button class="btn btn-primary" data-action="salvar-fixa">Salvar</button>';
@@ -7424,9 +7438,10 @@ function mcGrupos(){
   const ordem = mcSecoes().map(s => s[0]);
   const carro = xs.filter(i => i.need && i.bought).sort((a, b) => ordem.indexOf(mcSecDe(a)) - ordem.indexOf(mcSecDe(b)) || mcPorNome(a, b));
   if(carro.length){
-    const total = carro.reduce((s, i) => s + (+i.price || 0), 0);
-    gs.push({k:'carro', ic:'shopping-cart', nome:'No carrinho', itens:carro, cls:'ok', ctx:'carro', total,
-      rodape:'<button class="tk-lote" data-action="mc-concluir">' + licn('check-circle') + 'Concluir compra</button>'});
+    const total = carro.reduce((s, i) => s + (+i.price || 0), 0), semPreco = carro.filter(i => !(+i.price > 0)).length;
+    gs.push({k:'carro', ic:'shopping-cart', nome:'No carrinho', itens:carro, cls:'ok', ctx:'carro', total:semPreco ? 0 : total,
+      rodape:'<button class="tk-lote" data-action="mc-concluir">' + licn('check-circle') + 'Concluir compra' +
+        (total && semPreco ? '<span class="mc-parcial">' + moneyFmt(total) + ', falta o preço de ' + semPreco + '</span>' : '') + '</button>'});
   }
   return gs;
 }
@@ -9713,6 +9728,9 @@ document.addEventListener('click', e => {
     else agCapAbrir();
     return;
   }
+  if(a === 'nuvem-reabrir'){ location.reload(); return; }
+  if(a === 'nuvem-entrar'){ if(window.__entrar) window.__entrar(); else setView('dados'); return; }
+  if(a === 'nuvem-dispensar'){ try{ localStorage.setItem('central.semNuvem', '1'); }catch(err){} renderAgora(); return; }
   if(a === 'ag-cap-abrir'){ agCapAbrir(); return; }
   if(a === 'voz-abrir'){ vozAbrir('agora'); return; }
   if(a === 'voz-mic'){ vozMic(); return; }
@@ -10578,15 +10596,16 @@ document.addEventListener('click', e => {
 
   /* finanças */
   if(a === 'limpar-fin-mes'){
+    popFechar();
     const fs2 = finOfMonth();
     if(!fs2.length){ toast('Nenhum lançamento neste mês.'); return; }
-    if(!confirm('Apagar todos os ' + fs2.length + ' lançamentos de ' + MES[FIN_MES] + ' ' + FIN_ANO + '? Essa ação não pode ser desfeita.')) return;
+    if(!confirm((fs2.length === 1 ? 'Apagar o único lançamento de ' : 'Apagar os ' + fs2.length + ' lançamentos de ') + MESES_LONGOS[FIN_MES] + ' de ' + FIN_ANO + '?')) return;
     const ids = new Set(fs2.map(f => f.id));
     S.finances = S.finances.filter(f => !ids.has(f.id));
     save(); render(); toast(fs2.length + ' lançamentos de ' + MES[FIN_MES] + ' removidos.');
     return;
   }
-  if(a === 'nova-transacao'){ openTransacao(null); return; }
+  if(a === 'nova-transacao'){ popFechar(); openTransacao(null); return; }
   if(a === 'edit-fin'){ openTransacao(el.dataset.id); return; }
   if(a === 'salvar-fin'){ salvarFin(); return; }
   if(a === 'fin-tipo'){
@@ -10601,19 +10620,20 @@ document.addEventListener('click', e => {
     renderFinModal();
     return;
   }
+  if(a === 'fin-opcoes'){ popAbrir(el, finOpcoesHTML(), {direita:true}); return; }
   if(a === 'fin-prev'){ FIN_MES--; if(FIN_MES < 0){ FIN_MES = 11; FIN_ANO--; } FIN_CAT = ''; renderFinancas(); return; }
   if(a === 'fin-next'){
-    const now = new Date(), curM = now.getMonth(), curA = now.getFullYear();
-    if(FIN_ANO > curA || (FIN_ANO === curA && FIN_MES >= curM)){ toast('Mês atual é o limite.'); return; }
+    /* para a frente, até o último mês que tem lançamento */
+    const fim = S.finances.reduce((m, f) => (f.date || '') > m ? f.date : m, today()).slice(0, 7);
+    if(finMesTela() >= fim){ toast('Nenhum lançamento depois de ' + MESES_LONGOS[FIN_MES] + '.'); return; }
     FIN_MES++; if(FIN_MES > 11){ FIN_MES = 0; FIN_ANO++; } FIN_CAT = ''; renderFinancas(); return;
   }
   if(a === 'fin-cat'){ FIN_CAT = FIN_CAT === el.dataset.c ? '' : el.dataset.c; renderFinancas(); return; }
 
   /* despesas fixas */
-  if(a === 'toggle-fin-parc'){ FIN_PARC_OPEN = !FIN_PARC_OPEN; renderFinancas(); return; }
   if(a === 'toggle-fin-bars'){ FIN_BARS_OPEN = !FIN_BARS_OPEN; renderFinancas(); return; }
   if(a === 'toggle-fixas-detalhe'){ FIN_FIXAS_OPEN = !FIN_FIXAS_OPEN; renderFinancas(); return; }
-  if(a === 'nova-fixa'){ e.stopPropagation(); openFixa(null); return; }
+  if(a === 'nova-fixa'){ e.stopPropagation(); popFechar(); openFixa(null); return; }
   if(a === 'edit-fixa'){ e.stopPropagation(); openFixa(el.dataset.id); return; }
   if(a === 'salvar-fixa'){
     const d = M.draft;
@@ -11523,6 +11543,7 @@ nativeInit();
 try{
   const cfg = window.FIREBASE_CONFIG || {};
   const setSt = t => { const el = document.getElementById('syncStatus'); if(el) el.textContent = t; };
+  const nuvem = st => { if(window.__nuvem) window.__nuvem(st); };
   if(!cfg.apiKey || cfg.apiKey.indexOf('COLE') === 0){
     setSt('Local (nuvem não configurada)');
   }else{
@@ -11538,16 +11559,21 @@ try{
     try{ db = fsm.initializeFirestore(app, { localCache: fsm.persistentLocalCache() }); }
     catch(e){ db = fsm.getFirestore(app); }
 
-    let ref = null, timer = null, applying = false, lastPush = 0;
+    let ref = null, timer = null, applying = false, lastPush = 0, envio = 0, vigia = null;
     const enviar = () => {
       if(!ref) return;
       clearTimeout(timer);
       timer = setTimeout(async () => {
+        /* com internet, um minuto sem resposta da nuvem já é falha */
+        const n = ++envio;
+        clearTimeout(vigia);
+        vigia = setTimeout(() => { if(navigator.onLine !== false) nuvem('erro'); }, 60000);
         try{
           lastPush = Date.now();
           await setDoc(ref, window.__central.get());
           setSt('Sincronizado · ' + new Date().toTimeString().slice(0,5));
-        }catch(e){ setSt('Erro ao enviar: ' + (e.code || e.message)); }
+          if(n === envio){ clearTimeout(vigia); nuvem(''); }
+        }catch(e){ setSt('Erro ao enviar: ' + (e.code || e.message)); clearTimeout(vigia); nuvem('erro'); }
       }, 900);
     };
     window.__push = () => { if(!applying) enviar(); };
@@ -11585,7 +11611,9 @@ try{
         }
       }
     };
-    const doLogout = () => signOut(auth);
+    window.__entrar = doLogin;
+    /* sair por escolha não vira aviso no Agora */
+    const doLogout = () => { try{ localStorage.setItem('central.semNuvem', '1'); }catch(e){} return signOut(auth); };
 
     const bLogin = document.getElementById('syncLogin');
     const bLogout = document.getElementById('syncLogout');
@@ -11604,12 +11632,15 @@ try{
         if(inf) inf.textContent = '–';
         if(bSide) bSide.querySelector('.lb').textContent = 'Entrar (sincronizar)';
         setSt('Desconectado (dados só neste aparelho)');
+        nuvem('fora');
         return;
       }
       if(bLogin) bLogin.style.display = 'none';
       if(bLogout) bLogout.style.display = '';
       if(inf) inf.textContent = user.email;
       if(bSide) bSide.querySelector('.lb').textContent = 'Sair · ' + (user.displayName || user.email).split(' ')[0];
+      try{ localStorage.removeItem('central.semNuvem'); }catch(e){}
+      nuvem('');
       setSt('Conectando…');
       ref = doc(db, 'users', user.uid, 'data', 'state');
       try{
@@ -11647,13 +11678,14 @@ try{
             applying = true; window.__central.set(r); applying = false;
             setSt('Atualizado \u00b7 ' + new Date().toTimeString().slice(0,5));
           }
-        }, e => setSt('Erro: ' + (e.code || e.message)));
-      }catch(e){ setSt('Erro: ' + (e.code || e.message)); }
+        }, e => { setSt('Erro: ' + (e.code || e.message)); nuvem('erro'); });
+      }catch(e){ setSt('Erro: ' + (e.code || e.message)); nuvem('erro'); }
     });
   }
 }catch(err){
   const el = document.getElementById('syncStatus');
   if(el) el.textContent = 'Nuvem indisponível: ' + err.message;
+  if(window.__nuvem) window.__nuvem('sem');
 }
 </script>
 </body>
