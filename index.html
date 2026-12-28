@@ -2205,6 +2205,17 @@ function load(){
     return Object.assign(b, o, {meta:Object.assign(b.meta, o.meta || {})});
   }catch(e){ console.error('load', e); return blank(); }
 }
+/* troca todos os dados de uma vez (importar, restaurar, apagar). Com login, o que entra segue do ponto em que este aparelho e a nuvem estavam.
+   Fora da conta não segue: ao entrar, junta com a nuvem em vez de excluir de lá o que não veio */
+function trocarTudo(o){
+  const m = S.meta, b = blank();
+  let fora = false;
+  try{ fora = localStorage.getItem('central.semNuvem') === '1'; }catch(e){}
+  S = Object.assign(b, o, {meta:Object.assign(b.meta, o.meta || {})});
+  ['base', 'tent'].forEach(k => { delete S.meta[k]; if(m[k] && !fora) S.meta[k] = m[k]; });
+  S.meta.updatedAt = novaVersao(m.updatedAt);
+  INICIO = '';
+}
 function save(){
   S.meta.updatedAt = novaVersao(S.meta.updatedAt, window.__base);
   if(window.__base) S.meta.base = window.__base;
@@ -2368,10 +2379,11 @@ function igualProf(a, b){
   return true;
 }
 const verEstado = x => (x && x.meta && x.meta.updatedAt) || '';
-/* a versão seguinte é a hora de agora, mas sempre depois das que já existem: o relógio de um dos aparelhos pode estar atrasado */
+/* a versão é a hora de agora, sempre depois das que já existem (o relógio de um dos aparelhos pode estar atrasado), e seis algarismos
+   sorteados: dois aparelhos nunca criam a mesma */
 function novaVersao(...vs){
-  const n = new Date().toISOString(), m = vs.filter(v => Date.parse(v)).sort().pop();
-  return !m || n > m ? n : new Date(Date.parse(m) + 1).toISOString();
+  const t = Math.max(Date.now(), ...vs.map(v => Date.parse(v) + 1 || 0));
+  return new Date(t).toISOString().slice(0, -1) + String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0') + 'Z';
 }
 /* junta a versão deste aparelho (l) com a da nuvem (r), que partiram da mesma (b). O que só um lado mudou, vale. Na mesma coisa mudada dos
    dois lados, vale a versão mais nova. Excluir só vale se o outro lado não mexeu no item. Sem b, entra tudo o que existe em qualquer um. */
@@ -2416,17 +2428,37 @@ const agBranco = ds => ({ds, planejado:false, fechado:false, adiado:{}, fora:[],
 /* o que fazer com a versão da nuvem (r) diante da deste aparelho (l). b: a última em que os dois estavam iguais, se houver; ini: como o
    aparelho estava ao abrir o app. Devolve subir, puxar, igual, juntar (d: o resultado) ou vazia (perguntar); so: itens que só havia aqui */
 const NUVEM_CAM = 60;   // quantas versões a nuvem lembra (meta.cam)
+const camDe = x => (x && x.meta && x.meta.cam) || [];
+const doAntigo = x => !camDe(x).includes(verEstado(x));   // quem grava com esta versão do app se põe na lista
+/* A versão antiga do app não junta nada: cada estado saiu inteiro de outro. Por isso, quem tem um item já teve todos os criados antes dele, e
+   quem partiu de uma versão da nuvem já teve tudo o que havia nela. Quando x foi gravado pelo app antigo, isso diz quais dos itens dele que
+   faltam em y foram excluídos do lado de y: os mais velhos do que algum que os dois têm, ou do que a versão da nuvem de onde x partiu, se y
+   também passou por ela. Os mais novos podem só não ter chegado lá */
+function excluidosDe(x, y){
+  const raiz = camDe(x).slice(-1)[0], faltam = [];
+  if(!x || !y || !doAntigo(x) || x.meta.base || (raiz && !camDe(y).includes(raiz))) return new Set();
+  const nasceu = z => { const t = /^[a-z0-9]{9,13}$/.test(z.id) ? parseInt(z.id.slice(0, 8), 36) : 0; return t > 15e11 && t < Date.now() + 864e5 ? t : 0; };   // uid() começa pela hora
+  let ate = Date.parse(raiz) || 0;
+  Object.keys(x).forEach(k => {
+    if(!Array.isArray(x[k])) return;
+    const la = new Set((y[k] || []).map(z => z && z.id));
+    x[k].forEach(z => { if(!z || !z.id) return; if(la.has(z.id)) ate = Math.max(ate, nasceu(z)); else faltam.push(z); });
+  });
+  return new Set(faltam.filter(z => nasceu(z) && nasceu(z) < ate - 3e5).map(z => z.id));   // cinco minutos de folga: os relógios não são iguais
+}
 function decidirNuvem(b, l, r, ini){
-  const n = x => Object.values(x).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0), vl = verEstado(l), vr = verEstado(r), vb = verEstado(b);
+  const n = x => Object.values(x).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0), vl = verEstado(l), vr = verEstado(r);
   if(!r) return {a:'subir', d:l};
   if(vl === vr) return {a:'igual', d:r};
+  const cam = camDe(r);
+  if(!b && ini && (verEstado(ini) === vr || cam.includes(verEstado(ini)))) b = ini;   // a versão com que o app abriu já passou pela nuvem
+  const vb = verEstado(b);
   if(b && vr === vb) return {a:'subir', d:l};
   if(!b && !n(l)) return {a:'puxar', d:r};   // aparelho novo. Com b, o vazio foi de propósito
   if(!n(r) && n(l) > 5) return {a:'vazia', d:l, n:n(l)};
-  /* a nuvem não saiu da versão que este aparelho viu: um aparelho com o app antigo escreveu por cima sem ler. O que falta lá não foi excluído */
-  const cam = (r.meta && r.meta.cam) || [], cb = (b && b.meta.cam) || [];
-  const saiu = cam.includes(vb) || (cam.length >= NUVEM_CAM && vb < cam[0]) || (!cam.length && !cb.length);   // na lista; ou velha demais para uma lista cheia; ou sem listas
-  const torta = b && (vr < vb || !saiu);
+  /* torta: a nuvem não saiu da versão que este aparelho viu, um aparelho com o app antigo escreveu por cima sem ler. Quem diz isso é a lista,
+     e não a hora, porque os relógios não são iguais. Uma versão velha demais para uma lista cheia conta como vista */
+  const torta = b && !cam.includes(vb) && !(cam.length >= NUVEM_CAM && vb < cam[0]);
   if(b && !torta && vl === vb) return {a:'puxar', d:r};
   /* a virada do dia não conta como mudança de ninguém */
   const doDia = x => { const o = JSON.parse(JSON.stringify(x)), a = o.meta && o.meta.ag; virarDia(o); if(a && a.ds < today()) o.meta.ag = agBranco(today()); return o; };
@@ -2434,12 +2466,16 @@ function decidirNuvem(b, l, r, ini){
   let d, so = 0;
   if(b && !torta) d = juntarEstados(doDia(b), L, R, vl > vr);
   else{
-    /* sem ponto de partida comum: entra tudo o que havia de cada lado e, por cima, o que mudou desde que o app abriu */
-    const i = !b && ini ? doDia(ini) : L;
-    Object.keys(i).forEach(k => { if(!Array.isArray(i[k])) return; const ids = new Set((R[k] || []).map(x => x && x.id)); so += i[k].filter(x => x && x.id && !ids.has(x.id)).length; });
-    const u = juntarEstados(null, i, R, verEstado(i) > vr);
+    /* sem ponto de partida comum: entra tudo o que havia de cada lado e, por cima, o que mudou neste aparelho desde então */
+    const a = b || ini, i = a ? doDia(a) : L, vi = verEstado(i), la = k => new Set((R[k] || []).map(x => x && x.id));
+    const foraLa = excluidosDe(a, R), foraAqui = excluidosDe(R, a), p = {};   // p: do ponto de partida, só o que se sabe que um dos lados excluiu
+    new Set([...Object.keys(i), ...Object.keys(R)]).forEach(k => {
+      if(Array.isArray(i[k] || R[k])) p[k] = [...(i[k] || []).filter(x => x && foraLa.has(x.id)), ...(R[k] || []).filter(x => x && foraAqui.has(x.id))];
+    });
+    const u = juntarEstados(p, i, R, vi > vr);
     if(!b) u.meta = juntarEstados(null, i.meta, R.meta, false);   // os ajustes do app ficam com os da conta
-    d = i === L ? u : juntarEstados(i, L, u, true);
+    Object.keys(u).forEach(k => { if(Array.isArray(u[k])){ const t = la(k); so += u[k].filter(x => x && x.id && !t.has(x.id)).length; } });
+    d = i === L ? u : juntarEstados(i, L, u, b ? vl > vr : true);
   }
   const sem = x => { const o = Object.assign({}, x, {meta:b ? Object.assign({}, x.meta) : 0}); if(b) ['updatedAt', 'cam', 'base', 'tent'].forEach(k => delete o.meta[k]); return o; };
   if(igualProf(sem(d), sem(R))) return {a:'puxar', d:r, so:0};
@@ -6969,6 +7005,7 @@ const FIN_COB = 'conta fatura mensalidade assinatura plano cartao parcela presta
 const FIN_GER = new Set([...FIN_COB, ...('pagamento pagto pgto boleto debito deb aut autom automatico pix ted doc mes mensal ref ' +
   'janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro jan fev mar abr mai jun jul ago set out nov dez').split(' ')]);
 const FIN_COM = new Set('seguro carro moto casa apartamento apto escola colegio curso aula consulta saude academia celular mercado taxa imposto'.split(' '));
+const FIN_OUTRA = new Set('carro moto bicicleta bike van roupa terno vestido fantasia equipamento quadra salao'.split(' '));   // "Aluguel de carro" não é o aluguel
 const FIN_VEZES = new Set('mercado supermercado feira padaria acougue farmacia gasolina combustivel uber transporte restaurante delivery lazer diarista faxina faxineira terapia psicologa psicologo'.split(' '));
 function finFalta(fixas, fs){
   const pal = x => { const t = [...new Set(semAcento(x || '').split(/[^a-z0-9]+/).filter(w => w.length > 1 && !/^\d+$/.test(w) && !FIN_LIG.has(w)))], e = t.filter(w => !FIN_GER.has(w)); return {t, e, cob:t.some(w => FIN_COB.includes(w))}; };
@@ -6980,7 +7017,7 @@ function finFalta(fixas, fs){
     if((todas(A, W) && todas(W, A)) || (!a.e.length && !w.e.length)) return 3;
     const forte = c.some(k => !FIN_COM.has(k)), entre = (de, ate) => r >= de && r <= ate;
     if(todas(W, A)) return entre(forte ? .4 : .84, forte ? 3 : 1.25) ? 2 : 0;
-    if(todas(A, W)) return entre(forte ? (w.cob ? .25 : .7) : .84, forte ? 3 : 1.25) ? 2 : 0;
+    if(todas(A, W)) return W.some(k => FIN_OUTRA.has(k) && !A.includes(k)) ? (entre(.95, 1.05) ? 2 : 0) : entre(forte ? (w.cob ? .25 : .7) : .84, forte ? 3 : 1.25) ? 2 : 0;
     return forte && entre(.7, 1.5) ? 1 : 0;
   };
   const fxs = fixas.map(f => ({id:f.id, w:pal(f.name), v:finNumero(f), iguais:[]})).filter(x => x.w.t.length);
@@ -6999,7 +7036,7 @@ function finFalta(fixas, fs){
     if(n < 3){ falta.set(x.id, 0); return; }
     x.iguais.push(l);
     /* "Fatura Nubank" e "Conta de luz" são a conta inteira, seja qual for o valor */
-    const t = soma(x.iguais), paga = x.iguais.some(y => y.w.cob) ? true : x.w.e.some(k => FIN_VEZES.has(k)) ? t >= x.v * .95 : t >= x.v || x.iguais.some(y => y.v >= x.v * .25);
+    const t = soma(x.iguais), paga = x.iguais.some(y => y.w.cob) ? true : x.w.e.some(k => FIN_VEZES.has(k)) ? t >= x.v * .95 : t >= x.v || x.iguais.some(y => y.v >= x.v * .4);
     falta.set(x.id, paga ? 0 : Math.round((x.v - t) * 100) / 100);
   });
   return falta;
@@ -9292,8 +9329,7 @@ function doImport(file){
       'O que está no navegador agora será perdido.');
     if(!ok) return;
     pontoRestauracao('importação de backup');
-    const b = blank();
-    S = Object.assign(b, o, {meta:Object.assign(b.meta, o.meta)}); INICIO = '';
+    trocarTudo(o);
     save(); applyTheme(); render();
     toast('Backup importado.');
   };
@@ -10244,8 +10280,7 @@ document.addEventListener('click', e => {
     if(!rp || !rp.data){ toast('Nenhuma cópia guardada.'); return; }
     if(!confirm('Voltar os dados para a cópia de ' + fmtDT(rp.at) + ' (' + rp.itens + ' itens)?\n\nO estado atual vira a nova cópia de restauração.')) return;
     const atual = S;
-    const b = blank();
-    S = Object.assign(b, rp.data, {meta:Object.assign(b.meta, rp.data.meta || {})}); INICIO = '';
+    trocarTudo(rp.data);
     pontoRestauracao('restaurar uma cópia', atual);
     save(); applyTheme(); render(); toast('Dados restaurados.');
     return;
@@ -10332,7 +10367,7 @@ document.addEventListener('click', e => {
   if(a === 'zerar'){
     if(!confirm('Apagar TODOS os dados do Central neste navegador?')) return;
     if(!confirm('Última confirmação: sem backup, não há como recuperar. Apagar mesmo?')) return;
-    S = blank(); INICIO = ''; save(); applyTheme(); render(); toast('Dados apagados.');
+    trocarTudo({}); save(); applyTheme(); render(); toast('Dados apagados.');
     return;
   }
   if(a === 'apagar-feitas'){
@@ -11610,6 +11645,11 @@ window.__central = {
   /* anota de qual versão da nuvem saiu o que está neste aparelho, e a última que ele tentou mandar */
   marcar: v => { INICIO = ''; window.__base = S.meta.base = v; window.__central.guardar(); },
   tentar: v => { S.meta.tent = v; window.__central.guardar(); },
+  nova: () => {
+    const v = verEstado(S);
+    S.meta.updatedAt = novaVersao(v);
+    try{ if((localStorage.getItem(LS_KEY) || '').includes(v)) localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
+  },
   guardar: () => {
     /* com duas abas abertas, o que está guardado pode ser da outra, e mais novo */
     try{ if((localStorage.getItem(LS_KEY) || '').includes(verEstado(S))) localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
@@ -11700,7 +11740,7 @@ try{
     const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
     const { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged, signOut } =
       await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-    const fsm = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'), { doc, onSnapshot, runTransaction } = fsm;
+    const { getFirestore, doc, onSnapshot, runTransaction } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
 
     const app = initializeApp(cfg);
     const auth = getAuth(app);
@@ -11723,22 +11763,6 @@ try{
       try{ localStorage.setItem(BASE, t); }catch(e){ try{ localStorage.removeItem(BASE); }catch(_){} }
       try{ localStorage.removeItem(TENT); }catch(e){}
       C.marcar(verEstado(base));
-    };
-    /* a versão anterior do app guardava uma cópia da nuvem no aparelho. Se ela é igual ao que havia aqui ao abrir, foi dela que ele partiu */
-    let antiga = null, desistiu = false;
-    const baseAntiga = async u => {
-      if(localStorage.getItem(BASE)) return null;
-      try{
-        const velha = fsm.initializeFirestore(app, {localCache:fsm.persistentLocalCache()});
-        await fsm.disableNetwork(velha);
-        let sn = null;
-        try{ sn = await fsm.getDocFromCache(doc(velha, 'users', u, 'data', 'state')); }catch(e){}
-        if(desistiu) return null;
-        await fsm.terminate(velha);
-        await fsm.clearIndexedDbPersistence(velha).catch(() => {});
-        const d = sn && sn.exists() && !sn.metadata.hasPendingWrites ? sn.data() : null;
-        return d && verEstado(d) && verEstado(d) === verEstado(C.inicio()) ? {u, d} : null;
-      }catch(e){ return null; }
     };
     const lerTent = () => { mandou.clear(); try{ const o = JSON.parse(localStorage.getItem(TENT)); if(o && o.uid === uid && verEstado(o.d) === C.get().meta.tent) mandou.set(verEstado(o.d), o.d); }catch(e){} };
     /* de onde o aparelho e a nuvem partiram: a mais nova, entre a base e o que ele mandou, que está no caminho da versão da nuvem */
@@ -11826,7 +11850,14 @@ try{
       guardarBase(x.a === 'juntar' ? x.r : x.d);
       parou(); nuvem(''); setSt('Sincronizado · ' + new Date().toTimeString().slice(0, 5));
       ouvir();
-      if(denovo || mexeu || x.a === 'juntar') sincronizar();
+      /* a nuvem ainda não tem a lista de versões (meta.cam): grava uma vez só para começá-la */
+      const semLista = x.a !== 'juntar' && !(base.meta.cam || []).length;
+      if(semLista) C.nova();
+      if(denovo || mexeu || semLista || x.a === 'juntar'){
+        /* o app antigo não olha a nuvem nos 3 segundos depois de um envio dele: se acabou de escrever, a resposta espera, senão ele nunca a vê */
+        if(doAntigo(base) && Math.abs(Date.now() - Date.parse(verEstado(base))) < 6e4){ clearTimeout(timer); timer = setTimeout(sincronizar, 4000); }
+        else sincronizar();
+      }
     };
     /* outro aparelho salvou: vai buscar */
     const ouvir = () => {
@@ -11892,9 +11923,8 @@ try{
     if(bLogout) bLogout.onclick = doLogout;
     if(bSide) bSide.onclick = () => auth.currentUser ? doLogout() : doLogin();
 
-    onAuthStateChanged(auth, async user => {
+    onAuthStateChanged(auth, user => {
       zerar();
-      const minha = vez;
       document.documentElement.classList.toggle('logged', !!user);
       const inf = document.getElementById('syncInfo');
       if(!user){
@@ -11914,15 +11944,8 @@ try{
       try{ localStorage.removeItem('central.semNuvem'); }catch(e){}
       nuvem('');
       setSt('Conectando…');
-      ref = null; uid = user.uid; base = lerBase(); lerTent();
-      if(!db && !base){
-        /* no máximo 5 segundos: se essa leitura travar, a sincronização segue sem ela */
-        antiga = antiga || Promise.race([baseAntiga(uid), new Promise(ok => setTimeout(() => { desistiu = true; ok(null); }, 5000))]);
-        const b = await antiga;
-        if(minha !== vez) return;
-        if(b && b.u === uid) guardarBase(b.d);
-      }
-      if(!db){ db = fsm.getFirestore(app); if(desistiu) fsm.enableNetwork(db).catch(() => {}); }
+      uid = user.uid; base = lerBase(); lerTent();
+      db = db || getFirestore(app);
       ref = doc(db, 'users', uid, 'data', 'state');
       sincronizar();
     });

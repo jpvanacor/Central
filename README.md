@@ -104,7 +104,9 @@ O aparelho guarda tudo (localStorage) e a nuvem (Firestore) guarda um documento 
 - **Quem mudou:** se só este aparelho mudou, ele envia; se só a nuvem mudou, ele puxa; se os dois mudaram, o app junta aqui item por item (`juntarEstados`) e depois envia. Na mesma coisa mudada dos dois lados, vale a versão mais nova. Excluir vale, a não ser que o outro lado tenha mexido no item.
 - **Sem ponto de partida** (no primeiro login do aparelho, por exemplo), nada é trocado: entra tudo o que há no aparelho e na nuvem, e o app diz quantos itens só estavam ali. Antes de juntar, fica uma cópia em Dados > Ponto de restauração.
 - **Resposta perdida:** o app guarda o último envio sem resposta (`central.tent`). Se ele tinha chegado, passa a ser o ponto de partida.
-- **Versão antiga do app em outro aparelho:** ela escreve por cima sem ler. O app percebe (`meta.cam` guarda as últimas versões por que a nuvem passou) e junta em vez de aceitar a perda.
+- **Versões:** cada gravação tem uma versão que nunca se repete: a hora, sempre depois da última que se conhece, mais seis algarismos sorteados (`novaVersao`). `meta.cam` guarda as últimas 60 por que a nuvem passou.
+- **Versão antiga do app em outro aparelho:** ela escreve por cima sem ler. O app percebe pela lista de versões e junta em vez de aceitar a perda. O que foi excluído continua excluído quando dá para saber (`excluidosDe`): onde está um item já estiveram todos os criados antes dele, e o id começa pela hora da criação. Na dúvida, o item fica.
+- **Importar, restaurar ou apagar tudo** (`trocarTudo`) com login vale para a nuvem também. Fora da conta, ao entrar de novo o app junta em vez de excluir de lá.
 - **Falha de rede:** o app tenta de novo sozinho, e também quando a internet volta ou o app reabre.
 
 ## App Android
