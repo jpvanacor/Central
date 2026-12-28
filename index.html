@@ -2206,13 +2206,15 @@ function load(){
   }catch(e){ console.error('load', e); return blank(); }
 }
 /* troca todos os dados de uma vez (importar, restaurar, apagar). Com login, o que entra segue do ponto em que este aparelho e a nuvem estavam.
-   Fora da conta não segue: ao entrar, junta com a nuvem em vez de excluir de lá o que não veio */
+   Fora da conta não há esse ponto (base '-'): ao entrar, junta tudo com a nuvem, sem excluir nada de nenhum lado */
 function trocarTudo(o){
   const m = S.meta, b = blank();
   let fora = false;
   try{ fora = localStorage.getItem('central.semNuvem') === '1'; }catch(e){}
   S = Object.assign(b, o, {meta:Object.assign(b.meta, o.meta || {})});
-  ['base', 'tent'].forEach(k => { delete S.meta[k]; if(m[k] && !fora) S.meta[k] = m[k]; });
+  S.meta.base = (!fora && m.base) || '-';
+  delete S.meta.tent;
+  if(!fora && m.tent) S.meta.tent = m.tent;
   S.meta.updatedAt = novaVersao(m.updatedAt);
   INICIO = '';
 }
@@ -2430,21 +2432,20 @@ const agBranco = ds => ({ds, planejado:false, fechado:false, adiado:{}, fora:[],
 const NUVEM_CAM = 60;   // quantas versões a nuvem lembra (meta.cam)
 const camDe = x => (x && x.meta && x.meta.cam) || [];
 const doAntigo = x => !camDe(x).includes(verEstado(x));   // quem grava com esta versão do app se põe na lista
-/* A versão antiga do app não junta nada: cada estado saiu inteiro de outro. Por isso, quem tem um item já teve todos os criados antes dele, e
-   quem partiu de uma versão da nuvem já teve tudo o que havia nela. Quando x foi gravado pelo app antigo, isso diz quais dos itens dele que
-   faltam em y foram excluídos do lado de y: os mais velhos do que algum que os dois têm, ou do que a versão da nuvem de onde x partiu, se y
-   também passou por ela. Os mais novos podem só não ter chegado lá */
+const raizDe = x => camDe(x).slice(-1)[0];   // a versão da nuvem de onde o app antigo partiu
+/* A versão antiga do app não junta nada: cada estado saiu inteiro de outro, e item novo entra sempre no fim da lista. Por isso, quem tem um
+   item já teve todos os que estão antes dele. Quando x (deste aparelho) veio do app antigo e a nuvem (y) é mais nova, isso diz o que foi
+   excluído de lá: os itens que faltam e vêm antes de algum que ela tem. Os do fim da lista podem só não ter chegado, e ficam. Se x partiu de
+   uma versão da nuvem, y tem que ter passado por ela. Os projetos não entram, porque a ordem deles muda à mão */
 function excluidosDe(x, y){
-  const raiz = camDe(x).slice(-1)[0], faltam = [];
-  if(!x || !y || !doAntigo(x) || x.meta.base || (raiz && !camDe(y).includes(raiz))) return new Set();
-  const nasceu = z => { const t = /^[a-z0-9]{9,13}$/.test(z.id) ? parseInt(z.id.slice(0, 8), 36) : 0; return t > 15e11 && t < Date.now() + 864e5 ? t : 0; };   // uid() começa pela hora
-  let ate = Date.parse(raiz) || 0;
+  const fora = new Set(), raiz = raizDe(x);
+  if(!doAntigo(x) || x.meta.base || verEstado(x) > verEstado(y) || (raiz && !camDe(y).includes(raiz))) return fora;
   Object.keys(x).forEach(k => {
-    if(!Array.isArray(x[k])) return;
-    const la = new Set((y[k] || []).map(z => z && z.id));
-    x[k].forEach(z => { if(!z || !z.id) return; if(la.has(z.id)) ate = Math.max(ate, nasceu(z)); else faltam.push(z); });
+    if(!Array.isArray(x[k]) || k === 'projects') return;
+    const la = new Set((y[k] || []).map(z => z && z.id)), ult = x[k].reduce((m, z, i) => z && z.id && la.has(z.id) ? i : m, -1);
+    x[k].slice(0, ult + 1).forEach(z => { if(z && z.id && !la.has(z.id)) fora.add(z.id); });
   });
-  return new Set(faltam.filter(z => nasceu(z) && nasceu(z) < ate - 3e5).map(z => z.id));   // cinco minutos de folga: os relógios não são iguais
+  return fora;
 }
 function decidirNuvem(b, l, r, ini){
   const n = x => Object.values(x).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0), vl = verEstado(l), vr = verEstado(r);
@@ -2456,9 +2457,11 @@ function decidirNuvem(b, l, r, ini){
   if(b && vr === vb) return {a:'subir', d:l};
   if(!b && !n(l)) return {a:'puxar', d:r};   // aparelho novo. Com b, o vazio foi de propósito
   if(!n(r) && n(l) > 5) return {a:'vazia', d:l, n:n(l)};
+  /* duas gravações seguidas do app antigo a partir da mesma versão: é o mesmo aparelho continuando, e este só acompanha */
+  const segue = b && doAntigo(b) && doAntigo(r) && raizDe(b) && raizDe(b) === raizDe(r);
   /* torta: a nuvem não saiu da versão que este aparelho viu, um aparelho com o app antigo escreveu por cima sem ler. Quem diz isso é a lista,
      e não a hora, porque os relógios não são iguais. Uma versão velha demais para uma lista cheia conta como vista */
-  const torta = b && !cam.includes(vb) && !(cam.length >= NUVEM_CAM && vb < cam[0]);
+  const torta = b && !segue && !cam.includes(vb) && !(cam.length >= NUVEM_CAM && vb < cam[0]);
   if(b && !torta && vl === vb) return {a:'puxar', d:r};
   /* a virada do dia não conta como mudança de ninguém */
   const doDia = x => { const o = JSON.parse(JSON.stringify(x)), a = o.meta && o.meta.ag; virarDia(o); if(a && a.ds < today()) o.meta.ag = agBranco(today()); return o; };
@@ -2468,10 +2471,8 @@ function decidirNuvem(b, l, r, ini){
   else{
     /* sem ponto de partida comum: entra tudo o que havia de cada lado e, por cima, o que mudou neste aparelho desde então */
     const a = b || ini, i = a ? doDia(a) : L, vi = verEstado(i), la = k => new Set((R[k] || []).map(x => x && x.id));
-    const foraLa = excluidosDe(a, R), foraAqui = excluidosDe(R, a), p = {};   // p: do ponto de partida, só o que se sabe que um dos lados excluiu
-    new Set([...Object.keys(i), ...Object.keys(R)]).forEach(k => {
-      if(Array.isArray(i[k] || R[k])) p[k] = [...(i[k] || []).filter(x => x && foraLa.has(x.id)), ...(R[k] || []).filter(x => x && foraAqui.has(x.id))];
-    });
+    const fora = a ? excluidosDe(a, R) : new Set(), p = {};   // p: do ponto de partida, só o que se sabe que foi excluído da nuvem
+    Object.keys(i).forEach(k => { if(Array.isArray(i[k])) p[k] = i[k].filter(x => x && fora.has(x.id)); });
     const u = juntarEstados(p, i, R, vi > vr);
     if(!b) u.meta = juntarEstados(null, i.meta, R.meta, false);   // os ajustes do app ficam com os da conta
     Object.keys(u).forEach(k => { if(Array.isArray(u[k])){ const t = la(k); so += u[k].filter(x => x && x.id && !t.has(x.id)).length; } });
@@ -11760,6 +11761,7 @@ try{
     const guardarBase = d => {
       const t = JSON.stringify({uid, d});
       base = JSON.parse(t).d;
+      mandou.clear();   // os envios de antes dela já não servem de ponto de partida
       try{ localStorage.setItem(BASE, t); }catch(e){ try{ localStorage.removeItem(BASE); }catch(_){} }
       try{ localStorage.removeItem(TENT); }catch(e){}
       C.marcar(verEstado(base));
@@ -11855,7 +11857,7 @@ try{
       if(semLista) C.nova();
       if(denovo || mexeu || semLista || x.a === 'juntar'){
         /* o app antigo não olha a nuvem nos 3 segundos depois de um envio dele: se acabou de escrever, a resposta espera, senão ele nunca a vê */
-        if(doAntigo(base) && Math.abs(Date.now() - Date.parse(verEstado(base))) < 6e4){ clearTimeout(timer); timer = setTimeout(sincronizar, 4000); }
+        if(doAntigo(base) && Math.abs(Date.now() - Date.parse(verEstado(base))) < 3e5){ clearTimeout(timer); timer = setTimeout(sincronizar, 4000); }
         else sincronizar();
       }
     };
